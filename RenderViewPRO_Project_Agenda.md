@@ -1,0 +1,120 @@
+# RenderView PRO — Project Agenda
+Planning baseline • December 10, 2026 • All milestones pending
+Target: user's Blender 5.2.4 installation, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
+
+## Mission
+An image-first, detached Blender render viewer, installed as a standalone extension with native Render-menu integration and optional Blender Toolbar launch. No separate renderer, Blender fork, or full compositor unless explicitly reconsidered. Preserve original pixels and prioritize fast lighting/material iteration.
+
+## Milestone roadmap
+Estimates are focused development sessions, not calendar commitments. Re-estimate after M0. Each milestone ends with a demo, regression tests, changelog and tagged test build.
+
+| Milestone | Deliverable | Sessions | Depends on |
+|---|---|---:|---|
+| M0 | Feasibility and repository foundation | 2–4 | — |
+| M1 | Native viewer and rendering workflow | 4–7 | M0 |
+| M2 | Image inspection and file operations | 3–5 | M1 |
+| M3 | Persistent Keep buffer and A/B | 4–7 | M2 |
+| M4 | Region rendering and passes | 4–8 | M0–M3 |
+| M5 | Non-destructive Levels and export | 3–6 | M2–M4 |
+| M6 | Production beta and distribution | 3–5 | M1–M5 |
+| M7 | Animation sequences and timeline | TBD | M6 |
+| M8 | Advanced integrations | TBD | M6/M7 |
+
+## M0 — Feasibility and foundation
+- [ ] Create RenderViewPRO repository, Python package renderview_pro, extension manifest, README, AGENTS.md, changelog, tests, docs, dist build script; no repository assumed created.
+- [ ] Confirm actual Blender version and supported Python APIs. Prototype detached window, focus-scoped keymaps, custom header/status/side panels, DPI scaling and cleanup.
+- [ ] Prototype Render menu: RenderView PRO > Open RenderView PRO, Use as Default Render Viewer, Viewer Settings. Test F12/F11 and standard menu paths, disabling restores native behavior; background rendering never opens UI. Avoid broad monkey patches.
+- [ ] Test live render result access, cancellation, full-resolution float/alpha capture, passes/view layers, native color management, border render output coordinates and crop behavior. Verify whether native result can be read safely during rendering.
+- [ ] Test clipboard, window reuse, monitor position, always-on-top and keyboard focus-loss behavior. Evaluate Follow Mouse engine support; never fake tile prioritization.
+- [ ] Choose native Image Editor extension vs custom canvas based on prototypes. Record limitations and supported engine capabilities. If default viewer substitution is not supported robustly, propose native menu/keymap fallback before building.
+Exit: working proof of concept in actual Blender; architecture decision record and tested capability matrix. No feature promised solely on an assumed API.
+
+## M1 — Core native viewer
+- [ ] Resizable detached window; single compact icon-first toolbar, small text dropdowns, single bottom status bar. Match Blender theme; 30–36 px toolbar, 22–26 px status (logical guidance, respect UI scale). Overflow menu rather than wrapped toolbar.
+- [ ] Render/Stop, live progress where available, camera selection and Render Properties popup using native controls when possible.
+- [ ] Render menu integration with persistent global default-viewer toggle; reuse window; restore window size, location and monitor when supported. Optional Blender Toolbar operator.
+- [ ] Fit, 1:1, percentage dropdown, cursor-centered zoom, middle-mouse pan, Reset View.
+- [ ] State: empty, rendering, complete, cancelled, failed; clear status and errors; old complete image survives failed render.
+Exit: F12 through viewer and F11 behave as configured, cancel works, no duplicate windows; disable/uninstall restores original shortcuts and menu.
+
+## M2 — Image tools
+- [ ] RGB/R/G/B/Alpha grayscale channel inspection; press active single channel again to restore RGB.
+- [ ] Black default canvas, checkerboard, white, gray, custom background; background never alters saved alpha.
+- [ ] Pixel coordinates (document origin), RGBA raw and display-transformed values, 8-bit/float/HDR, HEX, swatch and color picker; live status readout. Correct premultiplied/straight alpha and data-pass treatment; validate against reference fixtures.
+- [ ] Open image, Save Original/Save As, copy displayed image to system clipboard (document color/alpha behavior); source pixels unchanged.
+- [ ] Metadata and editable notes: captured at render time, not current scene settings. Fields: image UUID/revision, file/project, scene name, frame number, camera, view layer, timestamp/timezone, duration, actual image dimensions, Blender/engine/version if available, CPU/GPU, samples, pass list, render type, color management, source path for imports, region provenance, notes, Levels settings separately. Unknown fields explicitly unavailable.
+- [ ] One-line status: render state/progress, size, duration, engine, scene, frame, cursor coordinates, RGBA, zoom/channel; detailed Render Info popover for overflow.
+Exit: reference PNG/EXR inputs display correctly with transparency and color; opening invalid file preserves current image; exports never silently overwrite.
+
+## M3 — Keep, Slots, storage and comparison
+- [ ] Current Render is independent of slots; initial eight slots in vertical scrollable right panel, framed aspect-preserving thumbnails, numbered 01–08, blue selected border, green B reference marker. Current Render control fixed above scrolling list; Home and status control return to current.
+- [ ] Slots and Frames toolbar buttons; both hidden on first launch, remember previous state and dimensions. Frames is reserved/disabled until sequence functionality exists; do not imply working timeline.
+- [ ] Keep/K inserts current original revision at slot 01, shifts older entries; B becomes newest kept. Repeated Keep for same revision is a no-op (button Kept/disabled), including concurrent clicks. New render or successful merged region creates new revision. Keep succeeds only after durable storage/index commit. Notes/channel/pass/Levels changes do not create duplicate slots.
+- [ ] Slot selection previews without replacing current or changing B. Double-click or context menu sets B. Home returns to current. Space from unrelated slot returns to current; subsequent Space alternates current and reference. A/B labels confined to comparison; A key remains Alpha, B key Blue.
+- [ ] Wipe slider, vertical/horizontal modes, synchronized zoom/pan, full-image toggle. Handle mismatched dimensions explicitly, no silent resampling. Missing B is harmless.
+- [ ] Open safeguards: Keep & Open, Save & Open, Discard/Open, Cancel for unprotected current image. Cancelled file dialogs and failed saves preserve buffer. Open into Slot or as B without replacing current. Routine Render replaces current without prompting. Clear current requires protection prompt when appropriate.
+- [ ] Slots: rename, notes, info, export, lock, delete, assign B; optional reorder later. Full buffer asks before eviction by default; alternate rolling/unlimited preference, locked slots protected. Undo removal desirable.
+- [ ] Storage: default //RenderViewPRO/<blend_filename>/; global directory, project-specific override or temporary mode. Isolate same-name projects and scenes; unsaved file uses temporary storage with migration on save; portable relocation and missing paths handled gracefully.
+- [ ] EXR default, multilayer EXR where proven, PNG/TIFF alternatives; thumbnails plus versioned JSON manifest. Stable UUID filenames, slot order stored in index; atomic writes and recovery; do not rename large images when slots shift. Archive only kept renders by default; optional auto-archive.
+Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compare slot 4 vs latest, restart and restore, test full/locked slots and simulated write failure.
+
+## M4 — Region and engine capabilities
+- [ ] Region draw/move/resize, clear region separate from clear buffer; preserve outside pixels by default; merge patch into owned full-frame buffer with correct coordinates, resolution, alpha and color. Validate crop and border rounding. Never modify kept images.
+- [ ] Clear Frame Buffer eraser clears only current to transparent, leaves region and B intact; prompt Keep/Save/Discard/Cancel if needed. No-region full render remains normal.
+- [ ] Cancel/failure preserves previous committed buffer; partial preview only if clearly marked. Incompatible camera/frame/resolution/pass context: warn or require deliberate reset; metadata records base and patch render provenance. Tests compare outside-region pixels exactly.
+- [ ] Render pass dropdown lists actual available passes/layers, not hard-coded options; raw vs display color treatment. Preserve/merge compatible passes only; indicate missing or stale pass data.
+- [ ] Follow Mouse only if genuine engine support proven; otherwise disable and document. Region rerender, hide outline, crop/export region and clipboard region as later enhancements.
+Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
+
+## M5 — Levels inspection
+- [ ] Levels panel immediately left of Slots; independent collapse/resize; hidden initially, remember state. Histogram, RGB/channel selection, exposure EV, black point, gamma, white point, enable/bypass, reset. HDR range above 1.0, meaningful numeric input, no destructive edits.
+- [ ] Linked A/B adjustment default; independent optional. Active adjustment indicator even when panel closed; distinguish original and displayed pixel values. Define exact processing order, alpha handling, gamma formula, working/display color spaces and transforms. Test real reference pixels.
+- [ ] Keep originals with Levels recipe stored separately. Save Original unaffected by preview; Save Displayed bakes the explicitly selected display adjustments into a new output, not into current buffer or kept slot. Define export color space/alpha and exclusions (UI, wipe overlays, checkerboard).
+- [ ] Embed adjustment metadata where supported; default companion .levels.json with image/revision ID, scene/frame/pass, recipe values, enabled state, operation order, formula/version, color spaces, view transform/look, notes and export settings. Import/export/copy recipe; display in Render Info. Warn if metadata cannot be embedded.
+Exit: adjusted preview round-trips recipe, original pixel checksum unchanged, exported preview matches reference transformation within format tolerance.
+
+## M6 — Production beta
+- [ ] Windows test on user's machines; Cycles/EEVEE matrix, V-Ray capability probe with unsupported controls clearly marked.
+- [ ] Performance/stability: 4K/large EXRs, cache limits, memory release, no eager decoding of all slots, responsive UI, save/load failure recovery, restart, multi-scene switching, multiple windows, high DPI.
+- [ ] Always on top/monitor persistence where supported; optional hold-to-inspect mode (lower priority), restore layout on release/focus loss; choose a safe configurable key, avoid Windows Alt+Space system menu. Space toggles A/B while inspecting.
+- [ ] Package installable ZIP, documentation, screenshots, keyboard reference, tests and release notes; clean install/uninstall and rollback.
+Exit: user approves actual production test; v1.0 release only after core regression suite passes and limitations documented.
+
+## M7 — Animation / frame ranges (future)
+- [ ] Frame timeline bottom, horizontal scrolling/zoom, scrubbing, range/FPS, frame number and rendered/missing/partial indicators, playback/step, image sequence import and caching.
+- [ ] Slot model supports still or sequence; Keep sequence snapshots without duplicate or unbounded memory. Compare same frame across revisions, independent frame numbers, fixed still vs sequence, external sequences; define missing-frame behavior.
+- [ ] Render missing/selected frames where feasible. Shift+Space playback; Space stays comparison. Do not alter Blender scene frame merely by browsing cached frames unless explicit sync enabled.
+
+## M8 — Optional enhancements
+Difference/side-by-side modes, drag and drop, render notifications, compositor node group generation for Levels recipe, additional V-Ray adapters, advanced image adjustments only if needed.
+
+## Keymap (viewer focus only; configurable)
+| Key | Action |
+|---|---|
+| Space / W | A/B toggle / wipe |
+| R G B A / C | Individual channels / RGB |
+| K / Home | Keep / Current Render |
+| Left Right | Browse slots (frame timeline focus uses frame steps) |
+| F / 1 / Shift+F | Fit / 1:1 / reset view |
+| Wheel / MMB drag | Zoom / pan (slot wheel scrolls) |
+| Ctrl+O / Ctrl+S / Ctrl+C | Open / save original / copy displayed |
+| F12 / Esc | Render / stop active render |
+| Shift+R / Ctrl+Shift+R | Define / clear region |
+| Ctrl+Shift+Delete | Clear buffer with safeguards |
+| S / T / L | Slots / Frames / Levels |
+| Shift+L / Ctrl+Shift+L | Bypass / reset Levels |
+| Hold key TBD + Space | Temporary inspection and A/B (optional) |
+Text entry and dialogs take priority; no conflict with user's main Blender Spacebar maximize. Restore keymaps on disable.
+
+## Suggested architecture (subject to M0)
+- ui: detached window lifecycle, toolbar/status, panels, scoped events
+- core: immutable image revisions, current buffer, selection, comparison state, metadata
+- engines: capability-driven Blender render adapters and lifecycle; region merge
+- storage: manifests, stable IDs, atomic writes, thumbnails, cache and migration
+- display: color management, channels, backgrounds, Levels, pixel inspection
+- io: import/export/clipboard and recipe serialization
+- tests: pure Python state/manifest tests plus Blender integration and manual UI checklist
+Separate current revision, displayed selection, reference ID, and channel; slot number is a position not an identity. All UI mutations on supported main-thread paths.
+
+## Working agreement
+Start with M0 only. Do not implement speculative engine APIs or replace core features with placeholders without labeling them. Keep image-first UX and agreed defaults stable. At each milestone provide installable test build, checklist evidence, known limitations, and next milestone recommendation. No external publishing or repository changes without user direction.
