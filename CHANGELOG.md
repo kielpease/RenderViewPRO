@@ -1,5 +1,59 @@
 ﻿# Changelog
 
+## 0.0.21
+
+- Show a crosshair over inspectable pixels while the readout is enabled; restore the native cursor on leaving, toggling off, deactivation and disable.
+- Yield cursor control to native sampling/panning and UI clicks before resuming hover tracking.
+- Clarify Raw linear/Raw encoded versus Display sRGB labels and premultiplied alpha; retain the existing numeric calculations.
+- Verify known emission colors, including raw red ≈0.006, against actual displayed screenshot pixels before/after zoom and pan in Cycles and EEVEE.
+
+## 0.0.20
+
+- Label pixel coordinates X:/Y: and each RGBA component R:/G:/B:/A: in the footer and sidebar.
+- Add an eyedropper toolbar toggle and matching Pixel Readout checkbox to hide/show the bottom bar; sidebar details stay available.
+- Use a 50% transparent black footer backing, verified against screenshots with the bar hidden.
+- Stop hidden readout work when the sidebar is closed and allow pixel sampling down to the bottom edge while the bar is hidden.
+
+## 0.0.19
+
+- Add a viewer-only bottom hover readout with zero-based bottom-left pixel coordinates, raw RGBA and #RRGGBBAA display HEX.
+- Add a Pixel Inspector sidebar with Raw/Display selection, straight display RGBA, a swatch, source precision and alpha mode.
+- Use Blender's current OpenColorIO configuration for view/look/exposure/gamma; validate against native PNG exports with Standard, AgX, Filmic, Raw and ACES 2.0 reference cases.
+- Read matching completed float captures without editing pixels. Suppress stale/uncaptured slots, layers and views; retain native sampling during live renders.
+- Keep HDR raw values unbounded; exclude background/channel isolation from color readouts and avoid applying display transforms to data images.
+- Preserve native sampling/pan bindings and pass events through. Custom curves, white balance and HDR display conversion remain unsupported by the hover display readout; raw values stay available.
+
+## 0.0.18
+
+- Apply the selected background behind Blender's translucent render-info backing, removing the leftover checkerboard while retaining native text.
+- Handle overlay quantization so bright backgrounds do not retain a faint checker pattern.
+- Add an asynchronous-render screenshot regression with a transparent render zoomed under the frame/time/memory strip.
+
+## 0.0.17
+
+- Show only the RenderView PRO toolbar in its detached viewer, removing the native Image Editor menus, image selector, slots/layers and duplicate display controls.
+- Keep native headers in ordinary Image Editors and restore the original header when disabling the extension.
+- Verify header routing, existing and newly appended extension callbacks, and repeated enable/disable on Blender 5.2.5 LTS.
+
+## 0.0.16
+
+- Restrict background changes to the render rectangle and preserve the surrounding workspace.
+- Replace the persistent background popover with a standard dropdown that closes after selection; show the Custom color swatch in the header.
+- Add a screenshot regression check that the outer workspace stays unchanged across background choices. Physical resize confirmation remains pending.
+
+## 0.0.15
+
+- Add a viewer-only Canvas Background popup: Black by default, Checkerboard, White, Gray, and Custom color.
+- Replace the native backdrop overlay while retaining Blender's image display and original RGBA data; no global theme changes.
+- Verify screenshots against premultiplied float RGBA fixtures and Cycles/EEVEE Render Result; exported float RGBA pixels remain identical.
+- Background selection is session-scoped. Large-window readback performance, HDR display and unusual theme colors remain validation items.
+
+## 0.0.14
+
+- Add RGB/R/G/B/Alpha channel buttons using native Image Editor display modes.
+- Add viewer-scoped R/G/B/A shortcuts; repeat the active channel to return to RGB, or press C.
+- Verify channel selection on Cycles and EEVEE Render Result, unchanged float RGBA fixture pixels, sidebar scope and keymap cleanup on Blender 5.2.5 LTS.
+
 ## 0.0.13
 
 - Add a live zoom percentage menu with zoom presets and Reset View.

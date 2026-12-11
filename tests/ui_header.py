@@ -1,0 +1,99 @@
+"""Verify real native/custom header routing and callback restoration in Blender."""
+import sys
+import traceback
+from pathlib import Path
+from types import SimpleNamespace
+
+import bpy
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import renderview_pro as viewer
+
+
+class Layout:
+    def __init__(self, calls):
+        self.calls = calls
+
+    def __getattr__(self, name):
+        def call(*args, **kwargs):
+            self.calls.append((name, args, kwargs))
+            return Layout(self.calls)
+        return call
+
+
+def draw_calls(window, area):
+    calls = []
+    region = next(r for r in area.regions if r.type == 'HEADER')
+    with bpy.context.temp_override(window=window, area=area, region=region):
+        bpy.types.IMAGE_HT_header.draw(SimpleNamespace(layout=Layout(calls)), bpy.context)
+    return calls
+
+
+def sentinel(_self, _context):
+    pass
+
+
+def late_sentinel(_self, _context):
+    pass
+
+
+def start():
+    global original, window, area, native, initial
+    try:
+        original = bpy.context.window
+        initial = getattr(bpy.types.IMAGE_HT_header.draw, '_draw_funcs', [bpy.types.IMAGE_HT_header.draw])[:]
+        bpy.types.IMAGE_HT_header.prepend(sentinel)
+        viewer.register()
+        bpy.types.IMAGE_HT_header.append(late_sentinel)
+        native = viewer._native_header_draw
+        assert native is not None
+        bpy.ops.renderview_pro.open()
+        window = next(w for w in bpy.context.window_manager.windows if viewer._viewer_area(w))
+        area = viewer._viewer_area(window)
+        calls = draw_calls(window, area)
+        assert any(name == 'operator' and args[0] == 'renderview_pro.render' for name, args, kw in calls)
+        assert any(name == 'prop' and args[1] == 'mode' for name, args, kw in calls)
+        assert not any(name in {'template_ID', 'template_header', 'template_image_layers'} for name, args, kw in calls)
+        assert not any(name == 'menu' and args[0].startswith('IMAGE_MT_') for name, args, kw in calls)
+        main_area = next(a for a in original.screen.areas if a.type == 'VIEW_3D')
+        main_area.type = 'IMAGE_EDITOR'
+        normal = draw_calls(original, main_area)
+        assert any(name == 'template_ID' for name, args, kw in normal)
+        assert any(name == 'template_header' for name, args, kw in normal)
+        assert sentinel in bpy.types.IMAGE_HT_header.draw._draw_funcs
+        assert late_sentinel in bpy.types.IMAGE_HT_header.draw._draw_funcs
+        area.tag_redraw()
+        bpy.app.timers.register(finish, first_interval=1)
+    except Exception:
+        fail()
+
+
+def finish():
+    try:
+        with bpy.context.temp_override(window=window):
+            bpy.ops.screen.screenshot(filepath=str(ROOT / 'dist' / 'viewer-header.png'))
+        viewer.unregister()
+        callbacks = bpy.types.IMAGE_HT_header.draw._draw_funcs
+        assert native in callbacks and viewer._draw_image_header not in callbacks
+        assert any(name == 'template_ID' for name, args, kw in draw_calls(window, area))
+        bpy.types.IMAGE_HT_header.remove(sentinel)
+        bpy.types.IMAGE_HT_header.remove(late_sentinel)
+        assert callbacks == initial
+        # Enable/disable a second time to catch duplicate callback installation.
+        viewer.register()
+        viewer.unregister()
+        assert callbacks == initial
+        (ROOT / 'dist' / 'ui-header.log').write_text(
+            f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; viewer toolbar only; normal editor unchanged; existing/late third-party hooks retained; native header restored; repeat enable/disable\n', encoding='utf-8')
+        bpy.ops.wm.quit_blender()
+    except Exception:
+        fail()
+
+
+def fail():
+    (ROOT / 'dist' / 'ui-header.log').write_text(traceback.format_exc(), encoding='utf-8')
+    bpy.ops.wm.quit_blender()
+
+
+bpy.app.timers.register(start, first_interval=1)

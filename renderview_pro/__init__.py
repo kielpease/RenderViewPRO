@@ -6,6 +6,8 @@ from bpy.app.handlers import persistent
 
 from . import render_session
 from . import window_size
+from . import background
+from . import pixel_inspector
 
 _viewer = None
 _session = render_session.session
@@ -15,6 +17,38 @@ _native_enabled = True
 _viewer_size = window_size.ViewerSize()
 _check_restored_windows = True
 _viewer_screen_key = "renderview_pro_viewer"
+_native_header_draw = None
+
+
+def _draw_image_header(self, context):
+    if _in_viewer(context):
+        _draw_header(self, context)
+    else:
+        _native_header_draw(self, context)
+
+
+def _install_viewer_header():
+    global _native_header_draw
+    header = bpy.types.IMAGE_HT_header
+    # Initialize Blender's extensible draw callback list through its public API.
+    # Replace only the native callback, preserving other extensions and ordering.
+    header.append(_draw_header)
+    header.remove(_draw_header)
+    callbacks = header.draw._draw_funcs
+    for index, callback in enumerate(callbacks):
+        if getattr(callback, '__module__', None) == 'bl_ui.space_image' and getattr(callback, '__qualname__', None) == 'IMAGE_HT_header.draw':
+            _native_header_draw = callback
+            callbacks[index] = _draw_image_header
+            return
+    raise RuntimeError("RenderView PRO could not locate Blender's native Image Editor header")
+
+
+def _restore_native_header():
+    global _native_header_draw
+    callbacks = getattr(bpy.types.IMAGE_HT_header.draw, '_draw_funcs', ())
+    if _native_header_draw is not None and _draw_image_header in callbacks:
+        callbacks[callbacks.index(_draw_image_header)] = _native_header_draw
+    _native_header_draw = None
 
 
 def _viewer_area(window):
@@ -120,6 +154,8 @@ def _preferences(context):
 @persistent
 def _native_render_init(scene):
     global _native_render_scene, _native_viewer_opened
+    # Even untracked native renders invalidate the hover snapshot.
+    _session.result_valid = False
     if _native_enabled and (_session.scene is None or _session.outcome is not None):
         _session.start(scene)
         _native_render_scene = _session.scene
@@ -179,6 +215,7 @@ def _before_file_load(_filepath):
     _native_viewer_opened = False
     _viewer = None
     render_session.session.clear()
+    pixel_inspector.clear()
 
 
 @persistent
@@ -221,6 +258,7 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
             area = _viewer_area(window)
             if area is not None:
                 _viewer_size.focus()
+                pixel_inspector.start(window, area)
                 area.tag_redraw()
                 self.report({'INFO'}, "RenderView PRO is already open")
                 return {'FINISHED'}
@@ -240,12 +278,14 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
 
         area = max(window.screen.areas, key=lambda item: item.width * item.height)
         area.type = 'IMAGE_EDITOR'
+        area.spaces.active.display_channels = 'COLOR_ALPHA'
         window.screen[_viewer_screen_key] = True
         area.spaces.active.image = _display_image()
         area.tag_redraw()
         _viewer = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer())
         _viewer_size.attach(native_handles)
         _viewer_size.focus()
+        pixel_inspector.start(window, area)
         return {'FINISHED'}
 
 
@@ -338,6 +378,30 @@ class RENDERVIEWPRO_MT_render(bpy.types.Menu):
         self.layout.menu("RENDERVIEWPRO_MT_settings")
 
 
+class RENDERVIEWPRO_OT_channel(bpy.types.Operator):
+    bl_idname = "renderview_pro.channel"
+    bl_label = "Inspect Channel"
+    bl_description = "Inspect a channel in grayscale; select it again to return to RGB"
+
+    channel: bpy.props.EnumProperty(items=(
+        ('COLOR_ALPHA', "RGB", "RGB colors with alpha transparency"),
+        ('RED', "Red", "Red channel in grayscale"),
+        ('GREEN', "Green", "Green channel in grayscale"),
+        ('BLUE', "Blue", "Blue channel in grayscale"),
+        ('ALPHA', "Alpha", "Alpha channel in grayscale"),
+    ))
+
+    @classmethod
+    def poll(cls, context):
+        return _in_viewer(context) and context.region is not None and context.region.type in {'WINDOW', 'HEADER'}
+
+    def execute(self, context):
+        space = context.space_data
+        space.display_channels = 'COLOR_ALPHA' if space.display_channels == self.channel else self.channel
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
 class RENDERVIEWPRO_MT_settings(bpy.types.Menu):
     bl_label = "Native Blender Render Display"
 
@@ -427,6 +491,15 @@ def _draw_header(self, context):
     row.operator("renderview_pro.actual_size", text="1:1")
     zoom = round(context.space_data.zoom_percentage, 1)
     row.menu("RENDERVIEWPRO_MT_zoom", text=f"{zoom:g}%")
+    row = self.layout.row(align=True)
+    current_channel = context.space_data.display_channels
+    for channel, label in (('COLOR_ALPHA', 'RGB'), ('RED', 'R'), ('GREEN', 'G'), ('BLUE', 'B'), ('ALPHA', 'A')):
+        row.operator("renderview_pro.channel", text=label, depress=current_channel == channel).channel = channel
+    settings = context.window_manager.renderview_pro_background
+    row.prop(settings, 'mode', text="", icon='IMAGE_BACKGROUND', icon_only=True)
+    if settings.mode == 'CUSTOM':
+        row.prop(settings, 'color', text="")
+    row.prop(context.window_manager.renderview_pro_inspector, 'show_readout', text="", icon='EYEDROPPER', toggle=True)
     status = "" if active else _session.status or "Ready"
     if status == "Cancelled":
         status += " · Last completed render" if _session.image is not None else " · Partial preview"
@@ -442,7 +515,7 @@ def _draw_header(self, context):
 _CLASSES = (
     RENDERVIEWPRO_Preferences, RENDERVIEWPRO_OT_open, RENDERVIEWPRO_OT_render,
     RENDERVIEWPRO_OT_fit, RENDERVIEWPRO_OT_actual_size, RENDERVIEWPRO_MT_settings,
-    RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom,
+    RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom, RENDERVIEWPRO_OT_channel,
     RENDERVIEWPRO_PT_probe, RENDERVIEWPRO_PT_render_settings,
 )
 _keymap_items = []
@@ -459,6 +532,8 @@ def register():
     global _native_enabled, _check_restored_windows
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
+    background.register(_in_viewer)
+    pixel_inspector.register(_viewer_area, _session)
     if bpy.app.background:
         return
     for handlers, callback in _handlers:
@@ -468,7 +543,7 @@ def register():
     _check_restored_windows = True
     bpy.app.timers.register(_monitor_viewer, persistent=True)
     bpy.types.TOPBAR_MT_render.append(_draw_render_menu)
-    bpy.types.IMAGE_HT_header.prepend(_draw_header)
+    _install_viewer_header()
     addon = bpy.context.window_manager.keyconfigs.addon
     if addon is not None:
         keymap = addon.keymaps.new(name='Image', space_type='IMAGE_EDITOR')
@@ -476,10 +551,16 @@ def register():
         _keymap_items.append((keymap, item))
         item = keymap.keymap_items.new("renderview_pro.fit", 'F', 'PRESS', shift=True)
         _keymap_items.append((keymap, item))
+        for key, channel in (('R', 'RED'), ('G', 'GREEN'), ('B', 'BLUE'), ('A', 'ALPHA'), ('C', 'COLOR_ALPHA')):
+            item = keymap.keymap_items.new("renderview_pro.channel", key, 'PRESS')
+            item.properties.channel = channel
+            _keymap_items.append((keymap, item))
 
 
 def unregister():
     global _viewer, _native_render_scene
+    pixel_inspector.unregister()
+    background.unregister()
     if not bpy.app.background:
         for handlers, callback in _handlers:
             handlers.remove(callback)
@@ -491,7 +572,7 @@ def unregister():
         for keymap, item in _keymap_items:
             keymap.keymap_items.remove(item)
         _keymap_items.clear()
-        bpy.types.IMAGE_HT_header.remove(_draw_header)
+        _restore_native_header()
         bpy.types.TOPBAR_MT_render.remove(_draw_render_menu)
         for window in tuple(bpy.context.window_manager.windows):
             area = _viewer_area(window)

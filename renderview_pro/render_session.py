@@ -16,8 +16,11 @@ class RenderSession:
         self.directory = None
         self.started_at = None
         self.elapsed = None
+        self.result_valid = False
+        self.render_slot = None
 
     def start(self, scene):
+        self.result_valid = False
         self.scene = scene.as_pointer()
         self.outcome = None
         self.status = "Rendering"
@@ -72,8 +75,12 @@ class RenderSession:
         self.release_image()
         self.image = image
         self.directory = directory
+        self.result_valid = True
+        self.render_slot = bpy.data.images['Render Result'].render_slots.active_index
 
     def release_image(self):
+        self.result_valid = False
+        self.render_slot = None
         if self.image is not None:
             bpy.data.images.remove(self.image)
             self.image = None

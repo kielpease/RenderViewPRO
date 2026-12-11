@@ -38,13 +38,15 @@ def step():
             scene.cycles.samples = 2
             assert bpy.ops.renderview_pro.open() == {'FINISHED'}
             detached = next(window for window in ctx.window_manager.windows if viewer._viewer_area(window))
-            view_size = detached.width, detached.height
             settings = (ctx.preferences.view.render_display_type, scene.render.resolution_percentage,
                         scene.render.image_settings.file_format)
             assert render() == {'FINISHED'}
             stage = "initial_render"
         elif stage == "initial_render" and viewer._session.status == "Complete":
             assert tuple(viewer._session.image.size) == (96, 64)
+            # Windows applies the saved native window size asynchronously.
+            # Establish the baseline after the first render and UI event loop.
+            view_size = detached.width, detached.height
             camera = scene.camera
             scene.camera = None
             assert camera in scene.objects[:]

@@ -1,6 +1,6 @@
 # RenderView PRO — Project Agenda
 Planning baseline • December 10, 2026 • All milestones pending
-Target: user's Blender 5.2.4 installation, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
+Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
 ## Mission
 An image-first, detached Blender render viewer, installed as a standalone extension with native Render-menu integration and optional Blender Toolbar launch. No separate renderer, Blender fork, or full compositor unless explicitly reconsidered. Preserve original pixels and prioritize fast lighting/material iteration.
@@ -31,7 +31,7 @@ Initial prototype and evidence: [M0 feasibility and architecture decision](docs/
 Exit: working proof of concept in actual Blender; architecture decision record and tested capability matrix. No feature promised solely on an assumed API.
 
 ## M1 — Core native viewer
-- [ ] Resizable detached window; single compact icon-first toolbar, small text dropdowns, single bottom status bar. Match Blender theme; 30–36 px toolbar, 22–26 px status (logical guidance, respect UI scale). Overflow menu rather than wrapped toolbar.
+- [ ] Resizable detached window; single compact icon-first toolbar, small text dropdowns, single bottom status bar. Match Blender theme; 30–36 px toolbar, 22–26 px status (logical guidance, respect UI scale). Overflow menu rather than wrapped toolbar. Build 0.0.17 removes native Image Editor header controls from the owned viewer, as requested by the user; normal editors and disable restoration verified on Blender 5.2.5 LTS (`5f2fd03c4701`). Dedicated bottom status and overflow layout remain open.
 - [ ] Render/Stop, live progress where available, camera selection and Render Properties popup using native controls when possible.
 - [ ] Render menu integration with persistent global default-viewer toggle; reuse window; restore window size, location and monitor when supported. Optional Blender Toolbar operator.
 - [ ] Fit, 1:1, percentage dropdown, cursor-centered zoom, middle-mouse pan, Reset View.
@@ -39,8 +39,18 @@ Exit: working proof of concept in actual Blender; architecture decision record a
 Exit: F12 through viewer and F11 behave as configured, cancel works, no duplicate windows; disable/uninstall restores original shortcuts and menu.
 
 ## M2 — Image tools
-- [ ] RGB/R/G/B/Alpha grayscale channel inspection; press active single channel again to restore RGB.
-- [ ] Black default canvas, checkerboard, white, gray, custom background; background never alters saved alpha.
+Build 0.0.21 adds a crosshair for active inspection and native cursor restoration when inactive. The user reported unexpectedly low red values in Raw mode. Known emission-patch tests on Blender 5.2.5 LTS (`5f2fd03c4701`) confirmed raw R≈0.006, mapped to display R≈0.168 under Standard at +2 EV, with screenshot parity before/after zoom and pan in Cycles and EEVEE. Raw numeric calculations remain unchanged; labels now distinguish Raw linear/encoded and Display sRGB. Cursor API lifecycle and existing readout regressions passed; user visual cursor/demo confirmation remains pending.
+
+Build 0.0.20 labels X:/Y: and R:/G:/B:/A:, adds an eyedropper toolbar visibility toggle (also in the sidebar), and makes the bottom readout backing 50% transparent. The sidebar remains available when the bar is hidden. User demo pending for these presentation changes.
+
+Build 0.0.19 adds a persistent bottom pixel readout and Pixel Inspector sidebar. Completed matching Combined captures provide raw RGBA, straight display RGBA, SDR sRGB HEX and a swatch; coordinates use a zero-based bottom-left origin. OpenColorIO output matches native PNG references for tested Standard, AgX, Filmic, Raw and ACES 2.0 cases, including exposure/gamma/look changes. Blender 5.2.5 LTS (`5f2fd03c4701`) Cycles/EEVEE integration checks cover captured pixels, stale/slot guards, zoom/pan mapping, HDR/data fixtures, source-pixel preservation, event pass-through, native bindings and cleanup. Live pixels remain available through Blender's native sampler. Curves/white-balance/HDR display conversion, physical hover/sampler coexistence and performance remain open; the full inspection checklist stays pending user demo and remaining capabilities.
+
+Build 0.0.18 fixes the checkerboard left behind Blender's translucent frame/time/memory strip. A factory-startup asynchronous render with transparency zoomed under the strip reproduced the issue; black/white screenshot checks now pass with native text retained on Blender 5.2.5 LTS (`5f2fd03c4701`), Cycles and EEVEE. The outer-canvas and source-pixel regression checks also pass. The user confirmed this correction before authorizing pixel inspection.
+
+Current work: user authorized RGBA channel inspection on December 11, 2026. Build 0.0.14 adds native channel buttons and viewer-scoped shortcuts. Automated selection/toggle, source-pixel preservation and cleanup checks passed on Blender 5.2.5 LTS (`5f2fd03c4701`), Cycles and EEVEE. The user confirmed channel inspection and physical hotkeys work in build 0.0.14.
+
+- [x] RGB/R/G/B/Alpha grayscale channel inspection; press active single channel again to restore RGB.
+- [x] Black default canvas, checkerboard, white, gray, custom background; background never alters saved alpha. The user confirmed build 0.0.16 works, including render-rectangle boundaries and dropdown behavior. Factory-startup screenshot and unchanged EXR export checks passed on Blender 5.2.5 LTS (`5f2fd03c4701`), Cycles and EEVEE. Large-window readback performance, HDR and unusual themes remain unverified.
 - [ ] Pixel coordinates (document origin), RGBA raw and display-transformed values, 8-bit/float/HDR, HEX, swatch and color picker; live status readout. Correct premultiplied/straight alpha and data-pass treatment; validate against reference fixtures.
 - [ ] Open image, Save Original/Save As, copy displayed image to system clipboard (document color/alpha behavior); source pixels unchanged.
 - [ ] Metadata and editable notes: captured at render time, not current scene settings. Fields: image UUID/revision, file/project, scene name, frame number, camera, view layer, timestamp/timezone, duration, actual image dimensions, Blender/engine/version if available, CPU/GPU, samples, pass list, render type, color management, source path for imports, region provenance, notes, Levels settings separately. Unknown fields explicitly unavailable.

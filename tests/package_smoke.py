@@ -1,17 +1,19 @@
 ﻿"""Install and remove the built ZIP in a temporary local extension repository."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import tomllib
 
 import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
-archive = ROOT / "dist" / "renderview_pro-0.0.13.zip"
+version = tomllib.loads((ROOT / "renderview_pro" / "blender_manifest.toml").read_text(encoding="utf-8-sig"))["version"]
+archive = ROOT / "dist" / f"renderview_pro-{version}.zip"
 assert archive.is_file(), "Build the extension ZIP first"
 repos = bpy.context.preferences.extensions.repos
 module = "renderview_m0_test"
 package = "renderview_pro"
 addon = f"bl_ext.{module}.{package}"
-with TemporaryDirectory() as directory:
+with TemporaryDirectory(dir=ROOT / 'dist') as directory:
     repo = repos.new(name="RenderView M0 Test", module=module, custom_directory=directory)
     assert Path(repo.directory) == Path(directory)
     index = next(i for i, item in enumerate(repos) if item.module == module)
