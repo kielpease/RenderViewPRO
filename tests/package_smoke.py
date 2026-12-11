@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
-archive = ROOT / "dist" / "renderview_pro-0.0.3.zip"
+archive = ROOT / "dist" / "renderview_pro-0.0.13.zip"
 assert archive.is_file(), "Build the extension ZIP first"
 repos = bpy.context.preferences.extensions.repos
 module = "renderview_m0_test"

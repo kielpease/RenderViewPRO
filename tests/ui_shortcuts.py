@@ -14,6 +14,7 @@ events = []
 live_samples = set()
 display_modes = iter(('SCREEN', 'WINDOW'))
 display_mode = None
+reopened_during_render = False
 state = "start"
 deadline = time.monotonic() + 30
 
@@ -42,7 +43,7 @@ def invoke(window, operator):
         return operator('INVOKE_DEFAULT')
 
 def step():
-    global state, display_mode
+    global state, display_mode, reopened_during_render
     ctx = bpy.context
     windows = ctx.window_manager.windows
     main = windows[0]
@@ -52,7 +53,7 @@ def step():
         if time.monotonic() > deadline:
             raise TimeoutError(f"{state}: {events}")
         if state == "start":
-            viewer.register()
+            assert bpy.ops.preferences.addon_enable(module=viewer.__name__) == {'FINISHED'}
             scene.render.engine = 'CYCLES'
             scene.cycles.device = 'CPU'
             scene.cycles.samples = 32
@@ -68,29 +69,88 @@ def step():
             if bpy.app.is_job_running('RENDER'):
                 image = bpy.data.images["Render Result"]
                 live_samples.add((tuple(image.size), len(image.pixels)))
-            elif 'render_complete' in events:
+                if not reopened_during_render:
+                    detached = next(window for window in windows if viewer._viewer_area(window))
+                    with ctx.temp_override(window=detached):
+                        assert bpy.ops.wm.window_close() == {'FINISHED'}
+                    assert len(windows) == 1
+                    assert invoke(main, bpy.ops.renderview_pro.render) == {'FINISHED'}
+                    assert len(windows) == 2
+                    reopened_during_render = True
+            elif 'render_complete' in events and viewer._session.scene is None:
                 assert len(windows) == 2
+                assert events.count('render_init') == 1, events
                 assert live_samples, "No active render job observed by the timer"
                 assert ctx.preferences.view.render_display_type == display_mode
-                display_mode = next(display_modes, None)
-                if display_mode is not None:
-                    events.clear()
-                    ctx.preferences.view.render_display_type = display_mode
-                    assert invoke(main, bpy.ops.renderview_pro.render) == {'FINISHED'}
-                    return 0.02
+                completed = viewer._session.image
+                assert viewer._session.status == "Complete"
+                assert scene.render.image_settings.file_format == 'PNG'
+                assert completed is not None and completed.is_float
+                assert tuple(completed.size) == (1024, 1024)
+                assert len(completed.pixels) == 1024 * 1024 * 4
                 detached = next(window for window in windows if viewer._viewer_area(window))
+                area = viewer._viewer_area(detached)
+                region = next(region for region in area.regions if region.type == 'WINDOW')
+                with ctx.temp_override(window=detached, area=area, region=region):
+                    assert bpy.ops.image.view_zoom_ratio(ratio=0.5) == {'FINISHED'}
+                state = "cancel_check"
+                return 0.1
+        elif state == "cancel_check":
+            completed = viewer._session.image
+            detached = next(window for window in windows if viewer._viewer_area(window))
+            area = viewer._viewer_area(detached)
+            assert abs(area.spaces.active.zoom[0] - 0.5) < 0.01
+            # Exercise the cancellation callback without relying on synthetic key events.
+            viewer._session.start(scene)
+            viewer._refresh_viewer()
+            assert viewer._viewer_area(detached).spaces.active.image.name == "Render Result"
+            viewer.render_session.cancel(scene)
+            assert viewer._finish_render() is None
+            assert viewer._session.status == "Cancelled"
+            assert viewer._viewer_area(detached).spaces.active.image == completed
+            state = "zoom_check"
+            return 0.1
+        elif state == "zoom_check":
+            detached = next(window for window in windows if viewer._viewer_area(window))
+            area = viewer._viewer_area(detached)
+            assert abs(area.spaces.active.zoom[0] - 0.5) < 0.01, tuple(area.spaces.active.zoom)
+            display_mode = next(display_modes, None)
+            if display_mode is not None:
                 with ctx.temp_override(window=detached):
                     assert bpy.ops.wm.window_close() == {'FINISHED'}
                 assert len(windows) == 1
-                ctx.preferences.view.render_display_type = 'WINDOW'
-                assert invoke(main, bpy.ops.render.view_show) == {'FINISHED'}
-                state = "view"
+                events.clear()
+                ctx.preferences.view.render_display_type = display_mode
+                with ctx.temp_override(window=main, area=None, region=None):
+                    assert bpy.ops.renderview_pro.render('INVOKE_DEFAULT') == {'FINISHED'}
+                assert len(windows) == 2
+                state = "render"
+                return 0.02
+            with ctx.temp_override(window=detached):
+                assert bpy.ops.wm.window_close() == {'FINISHED'}
+            assert len(windows) == 1
+            viewer._preferences(ctx).open_for_native_render = True
+            ctx.preferences.view.render_display_type = 'NONE'
+            events.clear()
+            assert invoke(main, bpy.ops.render.render) == {'RUNNING_MODAL'}
+            state = "native_render"
+        elif state == "native_render" and 'render_complete' in events and viewer._session.scene is None:
+            assert events.count('render_init') == 1
+            assert len(windows) == 2
+            assert viewer._session.status == 'Complete'
+            detached = next(window for window in windows if viewer._viewer_area(window))
+            with ctx.temp_override(window=detached):
+                assert bpy.ops.wm.window_close() == {'FINISHED'}
+            assert len(windows) == 1
+            ctx.preferences.view.render_display_type = 'WINDOW'
+            assert invoke(main, bpy.ops.render.view_show) == {'FINISHED'}
+            state = "view"
         elif state == "view" and len(windows) == 2:
             assert any(area.type == 'IMAGE_EDITOR' for window in windows
                        if window != main and viewer._viewer_area(window) is None
                        for area in window.screen.areas)
-            viewer.unregister()
-            log.write_text(f"PASS RenderView PRO renders with SCREEN and WINDOW and preserves native View Render. {events}\n"
+            assert bpy.ops.preferences.addon_disable(module=viewer.__name__) == {'FINISHED'}
+            log.write_text(f"PASS reopens the viewer for opt-in native renders and explicit viewer renders, restores the snapshot, and preserves native View Render. {events}\n"
                            f"Live Render Result samples (size, pixel count): {sorted(live_samples)}\n",
                            encoding="utf-8")
             bpy.ops.wm.quit_blender()
