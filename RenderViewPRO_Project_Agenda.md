@@ -21,7 +21,8 @@ Estimates are focused development sessions, not calendar commitments. Re-estimat
 | M8 | Advanced integrations | TBD | M6/M7 |
 
 ## M0 — Feasibility and foundation
-- [ ] Create RenderViewPRO repository, Python package renderview_pro, extension manifest, README, AGENTS.md, changelog, tests, docs, dist build script; no repository assumed created.
+Initial prototype and evidence: [M0 feasibility and architecture decision](docs/m0-feasibility.md).
+- [x] Confirm the existing RenderViewPRO repository and add the renderview_pro package, extension manifest, README, AGENTS.md, changelog, tests, docs, and dist build script.
 - [ ] Confirm actual Blender version and supported Python APIs. Prototype detached window, focus-scoped keymaps, custom header/status/side panels, DPI scaling and cleanup.
 - [ ] Prototype Render menu: RenderView PRO > Open RenderView PRO, Use as Default Render Viewer, Viewer Settings. Test F12/F11 and standard menu paths, disabling restores native behavior; background rendering never opens UI. Avoid broad monkey patches.
 - [ ] Test live render result access, cancellation, full-resolution float/alpha capture, passes/view layers, native color management, border render output coordinates and crop behavior. Verify whether native result can be read safely during rendering.

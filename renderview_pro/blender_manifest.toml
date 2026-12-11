@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "renderview_pro"
+version = "0.0.3"
+name = "RenderView PRO"
+tagline = "Prototype a detached render viewer"
+maintainer = "RenderView PRO contributors"
+type = "add-on"
+blender_version_min = "5.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+platforms = ["windows-x64"]
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc"]
