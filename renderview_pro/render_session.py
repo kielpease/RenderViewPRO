@@ -6,6 +6,8 @@ from time import monotonic
 import bpy
 from bpy.app.handlers import persistent
 
+from . import image_info
+
 
 class RenderSession:
     def __init__(self):
@@ -18,6 +20,7 @@ class RenderSession:
         self.elapsed = None
         self.result_valid = False
         self.render_slot = None
+        self.pending_info = None
 
     def start(self, scene):
         self.result_valid = False
@@ -26,6 +29,7 @@ class RenderSession:
         self.status = "Rendering"
         self.started_at = monotonic()
         self.elapsed = None
+        self.pending_info = None
 
     def finish(self):
         self.elapsed = self.duration()
@@ -40,6 +44,7 @@ class RenderSession:
         self.status = self.outcome or "Render failed"
         self.scene = None
         self.outcome = None
+        self.pending_info = None
 
     def duration(self):
         return monotonic() - self.started_at if self.started_at is not None else self.elapsed
@@ -66,6 +71,10 @@ class RenderSession:
                 settings.color_depth = color_depth
                 settings.use_exr_interleave = interleave
             image = bpy.data.images.load(path, check_existing=False)
+            image_info.attach(image, {
+                **(self.pending_info or {'Type': 'Render · settings unavailable'}),
+                'Duration': f'{self.elapsed:.2f} s',
+            })
         except Exception:
             directory.cleanup()
             raise
@@ -95,9 +104,16 @@ class RenderSession:
         self.status = ""
         self.started_at = None
         self.elapsed = None
+        self.pending_info = None
 
 
 session = RenderSession()
+
+
+@persistent
+def before_render(scene):
+    if session.scene == scene.as_pointer():
+        session.pending_info = image_info.render_info(scene)
 
 
 @persistent

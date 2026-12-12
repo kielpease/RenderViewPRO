@@ -1,5 +1,55 @@
 ﻿# Changelog
 
+## 0.0.33
+
+- Apply approved floppy-disk Save and frame-with-image Fit icons.
+- Give the zoom percentage a button face and dropdown arrow.
+
+## 0.0.32
+
+- Hide the native pan and zoom gizmos in the detached viewer.
+
+## 0.0.31
+
+- Group the existing toolbar controls by task and use compact icon buttons and channel color accents.
+
+## 0.0.30
+
+- Add image metadata and live view state above the compact pixel readout.
+
+## 0.0.29
+
+- Add Render Info with render-time metadata, opened image details, and editable per-image notes.
+
+## 0.0.28
+
+- Add a toolbar Copy button and show the installed version in the Windows viewer title.
+
+## 0.0.27
+
+- Add Copy Displayed Image and Ctrl+C in the detached viewer.
+
+## 0.0.26
+
+- Keep Save As in export mode after using Save Original.
+
+## 0.0.25
+
+- Add Save Original and Save As for PNG and EXR, with overwrite protection.
+
+## 0.0.24
+
+- Add Open Image for PNG and single-layer EXR, with transparent and HDR test fixtures.
+
+## 0.0.23
+
+- Compact the pixel readout into one line or two in narrower windows.
+- Suppress the native click sampler on the detached viewer canvas.
+
+## 0.0.22
+
+- Show Display RGBA, HSV, a HEX swatch and Raw RGBA together in spaced rows.
+
 ## 0.0.21
 
 - Show a crosshair over inspectable pixels while the readout is enabled; restore the native cursor on leaving, toggling off, deactivation and disable.
@@ -111,3 +161,15 @@
 - Prototype a detached Image Editor showing Blender's Render Result.
 - Add the RenderView PRO menu, scoped Fit operator, header status and sidebar.
 - Add Windows packaging and Blender integration probes for viewer lifecycle, native shortcuts, and Cycles and EEVEE render capture.
+
+
+
+
+
+
+
+
+
+
+
+

@@ -51,8 +51,17 @@ def start():
         bpy.ops.renderview_pro.open()
         window = next(w for w in bpy.context.window_manager.windows if viewer._viewer_area(w))
         area = viewer._viewer_area(window)
+        assert not area.spaces.active.show_gizmo_navigate
         calls = draw_calls(window, area)
         assert any(name == 'operator' and args[0] == 'renderview_pro.render' for name, args, kw in calls)
+        actions = [args[0] for name, args, _ in calls if name in {'operator', 'menu'}]
+        assert actions.index('renderview_pro.open_image') < actions.index('RENDERVIEWPRO_MT_save')
+        assert actions.index('RENDERVIEWPRO_MT_save') < actions.index('renderview_pro.copy_image')
+        assert actions.index('renderview_pro.copy_image') < actions.index('renderview_pro.channel')
+        assert actions.index('renderview_pro.channel') < actions.index('wm.call_menu')
+        assert any(args and args[0] == 'wm.call_menu' and kw.get('icon') == 'TRIA_DOWN'
+                   for _, args, kw in calls)
+        assert all(viewer._toolbar_icons[name].icon_id for name in ('save', 'fit'))
         assert any(name == 'prop' and args[1] == 'mode' for name, args, kw in calls)
         assert not any(name in {'template_ID', 'template_header', 'template_image_layers'} for name, args, kw in calls)
         assert not any(name == 'menu' and args[0].startswith('IMAGE_MT_') for name, args, kw in calls)
@@ -74,6 +83,7 @@ def finish():
         with bpy.context.temp_override(window=window):
             bpy.ops.screen.screenshot(filepath=str(ROOT / 'dist' / 'viewer-header.png'))
         viewer.unregister()
+        assert area.spaces.active.show_gizmo_navigate
         callbacks = bpy.types.IMAGE_HT_header.draw._draw_funcs
         assert native in callbacks and viewer._draw_image_header not in callbacks
         assert any(name == 'template_ID' for name, args, kw in draw_calls(window, area))

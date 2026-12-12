@@ -3,8 +3,12 @@ import json
 import os
 import sys
 from pathlib import Path
+from tomllib import loads
 
 import bpy
+
+_manifest = loads(Path(__file__).with_name('blender_manifest.toml').read_text(encoding='utf-8-sig'))
+VIEWER_TITLE = f"RenderView PRO {_manifest['version']}"
 
 if sys.platform == "win32":
     import ctypes
@@ -18,6 +22,8 @@ if sys.platform == "win32":
     _user32.IsIconic.argtypes = (wintypes.HWND,)
     _user32.IsZoomed.argtypes = (wintypes.HWND,)
     _user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
+    _user32.GetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+    _user32.SetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
     _user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
     _user32.SetWindowPos.argtypes = (
         wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
@@ -51,6 +57,12 @@ def _size(handle):
     return None
 
 
+def _title(handle):
+    buffer = ctypes.create_unicode_buffer(256)
+    _user32.GetWindowTextW(handle, buffer, len(buffer))
+    return buffer.value
+
+
 def _settings_path():
     return Path(bpy.utils.user_resource('CONFIG')) / "renderview_pro" / "window.json"
 
@@ -63,9 +75,11 @@ class ViewerSize:
         self.settings = {}
         self.pending_zoom = None
         self.previous_handles = None
+        self.previous_title = None
 
     def attach(self, before):
         self.handle = None
+        self.previous_title = None
         self.last_size = None
         self.last_zoom = None
         self.settings = {}
@@ -90,6 +104,8 @@ class ViewerSize:
             return
         self.handle, = created
         self.previous_handles = None
+        self.previous_title = _title(self.handle)
+        _user32.SetWindowTextW(self.handle, VIEWER_TITLE)
         size = self.settings.get("size")
         if isinstance(size, list) and len(size) == 2 and all(
             type(value) is int and 160 <= value <= 32768 for value in size
@@ -103,6 +119,8 @@ class ViewerSize:
 
     def remember(self, zoom=None):
         self._attach_handle()
+        if self.handle is not None and _title(self.handle) != VIEWER_TITLE:
+            _user32.SetWindowTextW(self.handle, VIEWER_TITLE)
         changed = False
         if self.handle is not None and not _user32.IsIconic(self.handle) and not _user32.IsZoomed(self.handle):
             size = _size(self.handle)
@@ -125,3 +143,7 @@ class ViewerSize:
             temporary.replace(path)
         except OSError as error:
             print(f"RenderView PRO could not save the viewer layout: {error}")
+
+    def restore_title(self):
+        if self.handle is not None and self.previous_title is not None:
+            _user32.SetWindowTextW(self.handle, self.previous_title)

@@ -48,13 +48,27 @@ def step():
             # Establish the baseline after the first render and UI event loop.
             view_size = detached.width, detached.height
             camera = scene.camera
+            info = viewer._session.image[viewer.image_info.INFO]
+            assert info['Samples'] == '2' and info['Camera'] == camera.name
+            viewer._session.image[viewer.image_info.NOTE] = 'First render'
+            scene.cycles.samples = 3
             scene.camera = None
+            assert info['Samples'] == '2' and info['Camera'] == camera.name
+            area = viewer._viewer_area(detached)
+            area.spaces.active.display_channels = 'RED'
+            groups = viewer.pixel_inspector.status_groups(
+                area.spaces.active, viewer._session.image, viewer._session, False,
+            )
+            assert {'Complete', 'Red', '96 × 64', 'CYCLES', 'Frame 1'} <= set(groups)
+            assert groups[1] == f'{area.spaces.active.zoom_percentage:.1f}%'
             assert camera in scene.objects[:]
             assert render() == {'FINISHED'}
             stage = "camera_fallback"
         elif stage == "camera_fallback" and viewer._session.status == "Complete":
             assert scene.camera == camera
             snapshot = viewer._session.image
+            assert snapshot[viewer.image_info.INFO]['Samples'] == '3'
+            assert snapshot[viewer.image_info.NOTE] == ''
             collection = camera.users_collection[0]
             collection.objects.unlink(camera)
             scene.camera = None

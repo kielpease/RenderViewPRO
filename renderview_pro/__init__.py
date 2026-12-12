@@ -1,16 +1,22 @@
 """Detached Blender Image Editor for render inspection."""
 from math import isclose
+from pathlib import Path
 
 import bpy
+from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy.app.handlers import persistent
+from bpy.utils import previews
 
 from . import render_session
 from . import window_size
 from . import background
 from . import pixel_inspector
+from . import image_export
+from . import image_info
 
 _viewer = None
 _session = render_session.session
+_toolbar_icons = None
 _native_render_scene = None
 _native_viewer_opened = False
 _native_enabled = True
@@ -89,7 +95,20 @@ def _close_restored_viewers(context):
                 bpy.ops.wm.window_close()
 
 
+_opened_image = None
+
+
+def _replace_opened_image(image=None):
+    global _opened_image
+    previous, _opened_image = _opened_image, image
+    _refresh_viewer()
+    if previous is not None and not previous.users:
+        bpy.data.images.remove(previous)
+
+
 def _display_image():
+    if _opened_image is not None and _session.status != 'Rendering':
+        return _opened_image
     if _session.status in {"Cancelled", "Render failed", "Capture failed"} and _session.image:
         return _session.image
     return bpy.data.images.get("Render Result")
@@ -142,7 +161,10 @@ def _finish_render():
     if bpy.app.is_job_running('RENDER'):
         return 0.1
     _session.finish()
-    _refresh_viewer()
+    if _session.status == 'Complete' and _opened_image is not None:
+        _replace_opened_image()
+    else:
+        _refresh_viewer()
     return None
 
 
@@ -208,12 +230,13 @@ def _monitor_viewer():
 
 @persistent
 def _before_file_load(_filepath):
-    global _native_render_scene, _native_viewer_opened, _viewer
+    global _native_render_scene, _native_viewer_opened, _viewer, _opened_image
     if bpy.context.window_manager is not None:
         _remember_view(bpy.context)
     _native_render_scene = None
     _native_viewer_opened = False
     _viewer = None
+    _opened_image = None
     render_session.session.clear()
     pixel_inspector.clear()
 
@@ -278,6 +301,7 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
 
         area = max(window.screen.areas, key=lambda item: item.width * item.height)
         area.type = 'IMAGE_EDITOR'
+        area.spaces.active.show_gizmo_navigate = False
         area.spaces.active.display_channels = 'COLOR_ALPHA'
         window.screen[_viewer_screen_key] = True
         area.spaces.active.image = _display_image()
@@ -411,6 +435,113 @@ class RENDERVIEWPRO_MT_settings(bpy.types.Menu):
             self.layout.prop_enum(view, "render_display_type", mode)
 
 
+class RENDERVIEWPRO_OT_open_image(bpy.types.Operator, ImportHelper):
+    bl_idname = "renderview_pro.open_image"
+    bl_label = "Open Image"
+    bl_description = "Open a PNG or single-layer EXR in this viewer"
+    filter_glob: bpy.props.StringProperty(default="*.png;*.exr", options={'HIDDEN'})
+
+    @classmethod
+    def poll(cls, context):
+        return _in_viewer(context) and _session.scene is None and not bpy.app.is_job_running('RENDER')
+
+    def execute(self, context):
+        path = Path(bpy.path.abspath(self.filepath))
+        if path.suffix.lower() not in {'.png', '.exr'} or not path.is_file():
+            self.report({'ERROR'}, "Choose an existing PNG or EXR file")
+            return {'CANCELLED'}
+        image = None
+        try:
+            image = bpy.data.images.load(str(path), check_existing=False)
+            if image.type == 'MULTILAYER' or min(image.size) <= 0 or not image.has_data:
+                raise ValueError("No readable single-layer image")
+            image_info.imported(image, path)
+        except (RuntimeError, OSError, ValueError) as error:
+            if image is not None:
+                bpy.data.images.remove(image)
+            self.report({'ERROR'}, f"Could not open image: {error}")
+            return {'CANCELLED'}
+        _session.status = ""
+        _session.elapsed = None
+        _replace_opened_image(image)
+        return {'FINISHED'}
+
+
+class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
+    bl_idname = "renderview_pro.save_image"
+    bl_label = "Save Image"
+    check_extension = False
+    filename_ext = ""
+    original: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return RENDERVIEWPRO_OT_open_image.poll(context) and context.space_data.image is not None
+
+    def invoke(self, context, event):
+        image, reason = pixel_inspector.source_image(context.space_data)
+        if image is None:
+            self.report({'ERROR'}, reason)
+            return {'CANCELLED'}
+        source = Path(bpy.path.abspath(image.filepath, library=image.library))
+        stem = 'render' if image == _session.image else source.stem
+        self.filepath = f"{stem}-copy{source.suffix if self.original else '.png'}"
+        return ExportHelper.invoke(self, context, event)
+
+    def execute(self, context):
+        image, reason = pixel_inspector.source_image(context.space_data)
+        if image is None:
+            self.report({'ERROR'}, reason)
+            return {'CANCELLED'}
+        source = Path(bpy.path.abspath(image.filepath, library=image.library))
+        destination = Path(bpy.path.abspath(self.filepath))
+        try:
+            if self.original:
+                if image.source != 'FILE' or source.suffix.lower() not in {'.png', '.exr'}:
+                    raise ValueError("No PNG or EXR original is available")
+                if destination.suffix.lower() != source.suffix.lower():
+                    raise ValueError(f"Save Original requires a {source.suffix} filename")
+                image_export.copy_new(source, destination)
+            else:
+                image_export.save_as(image, context.scene, destination)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.report({'ERROR'}, f"Could not save image: {error}")
+            return {'CANCELLED'}
+        self.report({'INFO'}, f"Saved {destination.name}")
+        return {'FINISHED'}
+
+
+class RENDERVIEWPRO_OT_copy_image(bpy.types.Operator):
+    bl_idname = "renderview_pro.copy_image"
+    bl_label = "Copy Displayed Image"
+    bl_description = "Copy the full image with Blender's clipboard color conversion"
+
+    @classmethod
+    def poll(cls, context):
+        return (_in_viewer(context) and context.region is not None
+                and context.region.type in {'WINDOW', 'HEADER'}
+                and context.space_data.image is not None
+                and not bpy.app.is_job_running('RENDER'))
+
+    def execute(self, context):
+        region = next(region for region in context.area.regions if region.type == 'WINDOW')
+        with context.temp_override(region=region):
+            if not bpy.ops.image.clipboard_copy.poll():
+                self.report({'ERROR'}, "No image pixels are available to copy")
+                return {'CANCELLED'}
+            return bpy.ops.image.clipboard_copy()
+
+
+class RENDERVIEWPRO_MT_save(bpy.types.Menu):
+    bl_label = "Save Image"
+
+    def draw(self, context):
+        self.layout.operator("renderview_pro.save_image", text="Save Original").original = True
+        self.layout.operator("renderview_pro.save_image", text="Save As").original = False
+        self.layout.separator()
+        self.layout.operator("renderview_pro.copy_image")
+
+
 class RENDERVIEWPRO_MT_zoom(bpy.types.Menu):
     bl_label = "Zoom"
 
@@ -439,8 +570,8 @@ class RENDERVIEWPRO_PT_probe(bpy.types.Panel):
         return _in_viewer(context)
 
     def draw(self, context):
-        self.layout.label(text="Last completed render" if _display_image() == _session.image
-                          else "Blender Render Result")
+        image = _display_image()
+        self.layout.label(text=image.name if image is not None else "No image")
 
 
 class RENDERVIEWPRO_PT_render_settings(bpy.types.Panel):
@@ -471,6 +602,31 @@ class RENDERVIEWPRO_PT_render_settings(bpy.types.Panel):
             layout.prop(scene.eevee, "taa_render_samples", text="Samples")
 
 
+class RENDERVIEWPRO_PT_image_info(bpy.types.Panel):
+    bl_label = "Render Info"
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'HEADER'
+    bl_ui_units_x = 29
+
+    @classmethod
+    def poll(cls, context):
+        return _in_viewer(context)
+
+    def draw(self, context):
+        image, _ = pixel_inspector.source_image(context.space_data)
+        fields = image.get(image_info.INFO) if image is not None else None
+        if not fields:
+            self.layout.label(text="No captured image information")
+            return
+        column = self.layout.column(align=True)
+        for label, value in fields.items():
+            row = column.split(factor=0.29)
+            row.label(text=label)
+            row.label(text=value)
+        self.layout.separator()
+        self.layout.prop(image, f'["{image_info.NOTE}"]', text="Note")
+
+
 def _draw_render_menu(self, context):
     self.layout.menu("RENDERVIEWPRO_MT_render")
 
@@ -484,27 +640,52 @@ def _draw_header(self, context):
         # Blender's progress widget includes the render job's native Stop button.
         row.template_running_jobs()
     else:
-        row.operator("renderview_pro.render", text="Render", icon='RENDER_STILL')
-    row.popover(panel="RENDERVIEWPRO_PT_render_settings", text="", icon='PREFERENCES')
+        row.operator("renderview_pro.render", text="", icon='PLAY')
+    self.layout.separator(factor=0.5)
     row = self.layout.row(align=True)
-    row.operator("renderview_pro.fit", text="Fit")
-    row.operator("renderview_pro.actual_size", text="1:1")
-    zoom = round(context.space_data.zoom_percentage, 1)
-    row.menu("RENDERVIEWPRO_MT_zoom", text=f"{zoom:g}%")
+    row.operator("renderview_pro.open_image", text="", icon='FILE_FOLDER')
+    row.menu("RENDERVIEWPRO_MT_save", text="", icon_value=_toolbar_icons['save'].icon_id)
+    row.operator("renderview_pro.copy_image", text="", icon='DUPLICATE')
+    self.layout.separator(factor=0.5)
     row = self.layout.row(align=True)
     current_channel = context.space_data.display_channels
-    for channel, label in (('COLOR_ALPHA', 'RGB'), ('RED', 'R'), ('GREEN', 'G'), ('BLUE', 'B'), ('ALPHA', 'A')):
-        row.operator("renderview_pro.channel", text=label, depress=current_channel == channel).channel = channel
+    for channel, label, icon in (
+        ('COLOR_ALPHA', 'RGB', 'NONE'), ('RED', 'R', 'COLORSET_01_VEC'),
+        ('GREEN', 'G', 'COLORSET_03_VEC'), ('BLUE', 'B', 'COLORSET_04_VEC'), ('ALPHA', 'A', 'NONE'),
+    ):
+        row.operator("renderview_pro.channel", text=label, icon=icon,
+                     depress=current_channel == channel).channel = channel
+    self.layout.separator(factor=0.5)
+    row = self.layout.row(align=True)
+    inspector = context.window_manager.renderview_pro_inspector
+    row.prop(inspector, 'show_readout', text="", icon='EYEDROPPER', toggle=True)
+    row.popover(panel="RENDERVIEWPRO_PT_render_settings", text="", icon='PREFERENCES')
+    self.layout.separator(factor=0.5)
+    row = self.layout.row(align=True)
+    row.operator("renderview_pro.fit", text="", icon_value=_toolbar_icons['fit'].icon_id)
+    row.operator("renderview_pro.actual_size", text="1:1")
+    zoom = round(context.space_data.zoom_percentage, 1)
+    zoom_button = row.row(align=True)
+    zoom_button.operator_context = 'INVOKE_DEFAULT'
+    zoom_button.operator("wm.call_menu", text=f"{zoom:g}%", icon='TRIA_DOWN').name = "RENDERVIEWPRO_MT_zoom"
     settings = context.window_manager.renderview_pro_background
-    row.prop(settings, 'mode', text="", icon='IMAGE_BACKGROUND', icon_only=True)
+    row.prop(settings, 'mode', text="")
     if settings.mode == 'CUSTOM':
         row.prop(settings, 'color', text="")
-    row.prop(context.window_manager.renderview_pro_inspector, 'show_readout', text="", icon='EYEDROPPER', toggle=True)
+    self.layout.separator(factor=0.5)
+    self.layout.popover(panel="RENDERVIEWPRO_PT_image_info", text="", icon='INFO')
+    if inspector.show_readout:
+        return
     status = "" if active else _session.status or "Ready"
+    if not active and _opened_image is not None and status not in {'Cancelled', 'Render failed', 'Capture failed'}:
+        status = _opened_image.name
     if status == "Cancelled":
-        status += " · Last completed render" if _session.image is not None else " · Partial preview"
+        if _opened_image is not None:
+            status += " · Opened image"
+        else:
+            status += " · Last completed render" if _session.image is not None else " · Partial preview"
     duration = _session.duration()
-    if duration is not None:
+    if duration is not None and (_opened_image is None or active or status in {'Cancelled', 'Render failed', 'Capture failed'}):
         duration_text = f"{duration:.1f} s"
         status = f"{status} · {duration_text}" if status else duration_text
     if status:
@@ -515,12 +696,14 @@ def _draw_header(self, context):
 _CLASSES = (
     RENDERVIEWPRO_Preferences, RENDERVIEWPRO_OT_open, RENDERVIEWPRO_OT_render,
     RENDERVIEWPRO_OT_fit, RENDERVIEWPRO_OT_actual_size, RENDERVIEWPRO_MT_settings,
-    RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom, RENDERVIEWPRO_OT_channel,
-    RENDERVIEWPRO_PT_probe, RENDERVIEWPRO_PT_render_settings,
+    RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom, RENDERVIEWPRO_OT_channel, RENDERVIEWPRO_OT_open_image,
+    RENDERVIEWPRO_OT_save_image, RENDERVIEWPRO_OT_copy_image, RENDERVIEWPRO_MT_save,
+    RENDERVIEWPRO_PT_probe, RENDERVIEWPRO_PT_render_settings, RENDERVIEWPRO_PT_image_info,
 )
 _keymap_items = []
 _handlers = (
     (bpy.app.handlers.render_init, _native_render_init),
+    (bpy.app.handlers.render_pre, render_session.before_render),
     (bpy.app.handlers.render_complete, render_session.complete),
     (bpy.app.handlers.render_cancel, render_session.cancel),
     (bpy.app.handlers.load_pre, _before_file_load),
@@ -529,7 +712,7 @@ _handlers = (
 
 
 def register():
-    global _native_enabled, _check_restored_windows
+    global _native_enabled, _check_restored_windows, _toolbar_icons
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
     background.register(_in_viewer)
@@ -543,11 +726,19 @@ def register():
     _check_restored_windows = True
     bpy.app.timers.register(_monitor_viewer, persistent=True)
     bpy.types.TOPBAR_MT_render.append(_draw_render_menu)
+    _toolbar_icons = previews.new()
+    directory = Path(__file__).with_name('icons')
+    for name in ('save', 'fit'):
+        _toolbar_icons.load(name, str(directory / f'{name}.png'), 'IMAGE')
     _install_viewer_header()
     addon = bpy.context.window_manager.keyconfigs.addon
     if addon is not None:
         keymap = addon.keymaps.new(name='Image', space_type='IMAGE_EDITOR')
         item = keymap.keymap_items.new("renderview_pro.fit", 'F', 'PRESS')
+        _keymap_items.append((keymap, item))
+        item = keymap.keymap_items.new("renderview_pro.open_image", 'O', 'PRESS', ctrl=True)
+        _keymap_items.append((keymap, item))
+        item = keymap.keymap_items.new("renderview_pro.copy_image", 'C', 'PRESS', ctrl=True)
         _keymap_items.append((keymap, item))
         item = keymap.keymap_items.new("renderview_pro.fit", 'F', 'PRESS', shift=True)
         _keymap_items.append((keymap, item))
@@ -558,7 +749,7 @@ def register():
 
 
 def unregister():
-    global _viewer, _native_render_scene
+    global _viewer, _native_render_scene, _opened_image, _toolbar_icons
     pixel_inspector.unregister()
     background.unregister()
     if not bpy.app.background:
@@ -573,15 +764,21 @@ def unregister():
             keymap.keymap_items.remove(item)
         _keymap_items.clear()
         _restore_native_header()
+        if _toolbar_icons is not None:
+            previews.remove(_toolbar_icons)
+            _toolbar_icons = None
         bpy.types.TOPBAR_MT_render.remove(_draw_render_menu)
         for window in tuple(bpy.context.window_manager.windows):
             area = _viewer_area(window)
             if area is not None:
+                _viewer_size.restore_title()
+                area.spaces.active.show_gizmo_navigate = True
                 if _session.image is not None and area.spaces.active.image == _session.image:
                     area.spaces.active.image = bpy.data.images.get("Render Result")
                 area.tag_redraw()
         _session.clear()
     _viewer = None
+    _opened_image = None
     _native_render_scene = None
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)

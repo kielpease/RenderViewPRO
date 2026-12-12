@@ -1,4 +1,5 @@
 """Read source pixels and calculate explicitly labeled, uncomposited SDR colors."""
+from colorsys import rgb_to_hsv
 from functools import lru_cache
 from math import isfinite
 
@@ -82,3 +83,12 @@ def hex_rgba(display):
 
 def format_rgba(values):
     return '  '.join(f'{channel}: {value:.5g}' for channel, value in zip('RGBA', values))
+
+
+def swatch_rgb(display):
+    return tuple(max(0.0, min(1.0, value)) for value in display[:3])
+
+
+def format_hsv(display):
+    hue, saturation, value = rgb_to_hsv(*swatch_rgb(display))
+    return f'H: {hue * 360:.1f}°  S: {saturation:.1%}  V: {value:.1%}'

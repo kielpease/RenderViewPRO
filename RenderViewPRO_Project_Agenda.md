@@ -39,6 +39,8 @@ Exit: working proof of concept in actual Blender; architecture decision record a
 Exit: F12 through viewer and F11 behave as configured, cancel works, no duplicate windows; disable/uninstall restores original shortcuts and menu.
 
 ## M2 — Image tools
+
+The user verified that build 0.0.24 reports the expected PNG transparency in the Pixel Inspector. The EXR screenshot shows Raw R = 3.5 in the HDR patch, and the invalid PNG reports an error while leaving the previous image visible. Open Image passed; Save Original, Save As, and clipboard copy remain pending.
 Build 0.0.21 adds a crosshair for active inspection and native cursor restoration when inactive. The user reported unexpectedly low red values in Raw mode. Known emission-patch tests on Blender 5.2.5 LTS (`5f2fd03c4701`) confirmed raw R≈0.006, mapped to display R≈0.168 under Standard at +2 EV, with screenshot parity before/after zoom and pan in Cycles and EEVEE. Raw numeric calculations remain unchanged; labels now distinguish Raw linear/encoded and Display sRGB. Cursor API lifecycle and existing readout regressions passed; user visual cursor/demo confirmation remains pending.
 
 Build 0.0.20 labels X:/Y: and R:/G:/B:/A:, adds an eyedropper toolbar visibility toggle (also in the sidebar), and makes the bottom readout backing 50% transparent. The sidebar remains available when the bar is hidden. User demo pending for these presentation changes.
@@ -52,9 +54,9 @@ Current work: user authorized RGBA channel inspection on December 11, 2026. Buil
 - [x] RGB/R/G/B/Alpha grayscale channel inspection; press active single channel again to restore RGB.
 - [x] Black default canvas, checkerboard, white, gray, custom background; background never alters saved alpha. The user confirmed build 0.0.16 works, including render-rectangle boundaries and dropdown behavior. Factory-startup screenshot and unchanged EXR export checks passed on Blender 5.2.5 LTS (`5f2fd03c4701`), Cycles and EEVEE. Large-window readback performance, HDR and unusual themes remain unverified.
 - [ ] Pixel coordinates (document origin), RGBA raw and display-transformed values, 8-bit/float/HDR, HEX, swatch and color picker; live status readout. Correct premultiplied/straight alpha and data-pass treatment; validate against reference fixtures.
-- [ ] Open image, Save Original/Save As, copy displayed image to system clipboard (document color/alpha behavior); source pixels unchanged.
+- [x] Open image, Save Original/Save As, copy displayed image to system clipboard (document color/alpha behavior); source pixels unchanged. User confirmed Open Image in 0.0.24, Save As in 0.0.26, and clipboard copy in 0.0.27. Build 0.0.28 adds a direct Copy button and a versioned Windows title.
 - [ ] Metadata and editable notes: captured at render time, not current scene settings. Fields: image UUID/revision, file/project, scene name, frame number, camera, view layer, timestamp/timezone, duration, actual image dimensions, Blender/engine/version if available, CPU/GPU, samples, pass list, render type, color management, source path for imports, region provenance, notes, Levels settings separately. Unknown fields explicitly unavailable.
-- [ ] One-line status: render state/progress, size, duration, engine, scene, frame, cursor coordinates, RGBA, zoom/channel; detailed Render Info popover for overflow.
+- [x] Compact status strip with render state, size, duration, engine, scene, frame, cursor coordinates, RGBA, and zoom/channel. The header retains native render progress, and Render Info holds detailed metadata and notes. User confirmed build 0.0.30 works.
 Exit: reference PNG/EXR inputs display correctly with transparency and color; opening invalid file preserves current image; exports never silently overwrite.
 
 ## M3 — Keep, Slots, storage and comparison

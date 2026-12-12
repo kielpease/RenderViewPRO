@@ -7,6 +7,7 @@ import gpu
 from gpu_extras.batch import batch_for_shader
 
 from . import pixel_values
+from . import image_info
 
 _enabled = False
 _area_for_window = None
@@ -93,8 +94,57 @@ def pixel_position(region, x, y, width, height):
     return floor(u * width), floor(v * height)
 
 
-def footer_height(context):
-    return round(24 * max(1, context.preferences.system.ui_scale))
+def footer_height(context, area=None):
+    scale = max(1, context.preferences.system.ui_scale)
+    area = area or context.area
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area else None
+    return round((39 if region and region.width >= 900 * scale else 55) * scale)
+
+
+def status_groups(space, image, session, rendering):
+    fields = image.get(image_info.INFO, {}) if image is not None else {}
+    status = 'Rendering' if rendering else session.status or ('Opened' if fields else 'Ready')
+    if status == 'Cancelled':
+        status += ' · Last completed render' if image is not None and image == session.image else (
+            ' · Opened image' if image is not None else ' · Partial preview'
+        )
+    groups = [status, f'{space.zoom_percentage:.1f}%']
+    groups.append({
+        'COLOR_ALPHA': 'RGB', 'COLOR': 'RGB', 'ALPHA': 'Alpha', 'RED': 'Red',
+        'GREEN': 'Green', 'BLUE': 'Blue', 'Z_BUFFER': 'Z',
+    }.get(space.display_channels, space.display_channels))
+    if rendering:
+        fields = session.pending_info or {}
+        duration = session.duration()
+        if duration is not None:
+            groups.append(f'{duration:.1f} s')
+    for key in ('Dimensions', 'Duration', 'Engine', 'Scene'):
+        if key in fields:
+            groups.append(fields[key])
+    if 'Frame' in fields:
+        groups.append(f"Frame {fields['Frame']}")
+    return groups
+
+
+def _native_sample_click(context, area, event):
+    if event.type not in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'} or event.value != 'PRESS':
+        return False
+    x, y = getattr(event, 'mouse_x', -1), getattr(event, 'mouse_y', -1)
+    regions = [r for r in area.regions if r.width > 1 and r.height > 1
+               and r.x <= x < r.x + r.width and r.y <= y < r.y + r.height]
+    if not regions or any(r.type != 'WINDOW' for r in regions):
+        return False
+    keymap = context.window_manager.keyconfigs.user.keymaps.get('Image')
+    if keymap is None:
+        return False
+    return any(
+        item.active and item.idname == 'image.sample' and item.type == event.type
+        and item.value in {'PRESS', 'ANY'} and item.key_modifier == 'NONE'
+        and (item.any or all(getattr(item, modifier) == int(getattr(event, modifier, False))
+                             or getattr(item, modifier) == -1
+                             for modifier in ('shift', 'ctrl', 'alt', 'oskey')))
+        for item in keymap.keymap_items
+    )
 
 
 def current_state(context):
@@ -112,7 +162,7 @@ def current_state(context):
             state['display'] = display
             state['hex'] = pixel_values.hex_rgba(display)
             if display is not None:
-                context.window_manager.renderview_pro_inspector.swatch = tuple(max(0, min(1, v)) for v in display)
+                context.window_manager.renderview_pro_inspector.swatch = (*pixel_values.swatch_rgb(display), 1.0)
         state['reason'] = reason
     return state
 
@@ -131,7 +181,7 @@ def update_sample(window, area, x, y):
     wx, wy = region.x+x, region.y+y
     covered = any(r.type in {'UI', 'TOOLS', 'ASSET_SHELF'} and r.width > 1 and r.height > 1
         and r.x <= wx < r.x+r.width and r.y <= wy < r.y+r.height for r in area.regions)
-    bottom = footer_height(bpy.context) if bpy.context.window_manager.renderview_pro_inspector.show_readout else 0
+    bottom = footer_height(bpy.context, area) if bpy.context.window_manager.renderview_pro_inspector.show_readout else 0
     position = pixel_position(region, x, y, *image.size) if not covered and 0 <= x < region.width and bottom <= y < region.height else None
     if position is None:
         # The last valid sample remains available while opening the sidebar.
@@ -153,17 +203,13 @@ def update_sample(window, area, x, y):
         format='float/HDR' if image.is_float and any(v < 0 or v > 1 for v in raw[:3]) else 'float' if image.is_float else '8-bit',
         data=image.colorspace_settings.is_data, alpha=image.alpha_mode, message='')
     if display is not None:
-        bpy.context.window_manager.renderview_pro_inspector.swatch = tuple(max(0, min(1, v)) for v in display)
+        bpy.context.window_manager.renderview_pro_inspector.swatch = (*pixel_values.swatch_rgb(display), 1.0)
 
 
 class RENDERVIEWPRO_InspectorSettings(bpy.types.PropertyGroup):
     show_readout: bpy.props.BoolProperty(name='Pixel Readout',
         description='Show or hide the bottom pixel readout; details remain in N > RenderView PRO > Pixel Inspector',
         default=True, update=_redraw_viewers)
-    mode: bpy.props.EnumProperty(name='Footer Values', items=(
-        ('RAW', 'Raw', 'Unchanged source RGBA values'),
-        ('DISPLAY', 'Display', 'Straight, display-transformed RGBA; excludes background and channel isolation'),
-    ), default='RAW', update=_redraw_viewers)
     swatch: bpy.props.FloatVectorProperty(name='Display Color', subtype='COLOR_GAMMA', size=4,
         min=0, max=1, default=(0, 0, 0, 1))
 
@@ -213,6 +259,8 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
                 tracker['pointer'] = (event.mouse_x, event.mouse_y)
                 tracker['cursor_suspended'] = False
             elif event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'} and event.value == 'PRESS':
+                if _native_sample_click(context, area, event):
+                    return {'RUNNING_MODAL'}
                 # Yield the cursor before Blender starts sampling, panning or
                 # editing a control; resume on the next ordinary pointer move.
                 tracker['cursor_suspended'] = True
@@ -229,7 +277,7 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
         except ReferenceError:
             self.stop()
             return {'CANCELLED'}
-        # Never consume clicks, shortcuts, navigation, or native sampler events.
+        # Keep navigation and unrelated clicks available to Blender.
         return {'PASS_THROUGH'}
 
 
@@ -247,7 +295,6 @@ class RENDERVIEWPRO_PT_inspector(bpy.types.Panel):
         layout = self.layout
         settings = context.window_manager.renderview_pro_inspector
         layout.prop(settings, 'show_readout')
-        layout.prop(settings, 'mode', expand=True)
         state = current_state(context)
         if 'raw' not in state:
             layout.label(text=state.get('message', 'Hover the image to inspect pixels'))
@@ -267,10 +314,12 @@ class RENDERVIEWPRO_PT_inspector(bpy.types.Panel):
             grid = layout.grid_flow(row_major=True, columns=2, even_columns=True)
             for channel, value in zip('RGBA', state['display']):
                 grid.label(text=f'{channel}: {value:.5g}')
-            layout.label(text='sRGB HEX: ' + state['hex'])
+            layout.label(text='HSV  ' + pixel_values.format_hsv(state['display']))
             row = layout.row()
-            row.enabled = False
-            row.prop(settings, 'swatch', text='')
+            row.label(text=state['hex'])
+            swatch = row.row()
+            swatch.enabled = False
+            swatch.prop(settings, 'swatch', text='')
         layout.label(text='HEX/swatch: clipped 8-bit sRGB')
         if not state['data'] and state['format'].startswith('float'):
             layout.label(text='Raw linear values are not screen RGB')
@@ -289,19 +338,27 @@ def draw():
     scale = max(1, context.preferences.system.ui_scale)
     height = footer_height(context)
     state = current_state(context)
+    swatch = None
     if 'raw' in state:
-        settings = context.window_manager.renderview_pro_inspector
-        values = state['raw'] if settings.mode == 'RAW' else state['display']
-        label = ('Data' if state['data'] else 'Raw linear' if state['format'].startswith('float') else 'Raw encoded') if settings.mode == 'RAW' else 'Display sRGB'
-        parts = [('Last ' if state.get('last') else '') + f"X: {state['position'][0]} Y: {state['position'][1]}",
-            f'{label} RGBA ' + (pixel_values.format_rgba(values) if values is not None else 'unavailable'),
-            state['hex'] or 'HEX unavailable', 'N: details']
+        label = 'Data' if state['data'] else 'Raw linear' if state['format'].startswith('float') else 'Raw encoded'
+        position = ('Last  ' if state.get('last') else '') + f"X: {state['position'][0]}  Y: {state['position'][1]}"
+        raw = f'{label} RGBA    ' + pixel_values.format_rgba(state['raw'])
+        display = state['display']
+        if display is None:
+            groups = [position, state['reason'], raw]
+        else:
+            groups = [position, 'Display RGBA  ' + pixel_values.format_rgba(display),
+                      'HSV  ' + pixel_values.format_hsv(display), raw]
+            swatch = pixel_values.swatch_rgb(display)
     else:
-        parts = [state.get('message', 'Hover the image for pixel values'), 'N: details']
+        groups = [state.get('message', 'Hover the image for pixel values')]
+    narrow = height > 45 * scale
+    lines = ['   |   '.join(groups[:2]), '   |   '.join(groups[2:])] if narrow and len(groups) > 2 else ['   |   '.join(groups)]
+    space = context.area.spaces.active
+    image, _ = source_image(space)
+    lines.insert(0, '   |   '.join(status_groups(space, image, _session, bpy.app.is_job_running('RENDER'))))
     font = 0
     blf.size(font, 11 * scale)
-    while len(parts) > 1 and blf.dimensions(font, '  |  '.join(parts))[0] > region.width - 24 * scale:
-        parts.pop(-2 if len(parts) > 2 else -1)
     shader = gpu.shader.from_builtin('UNIFORM_COLOR')
     batch = batch_for_shader(shader, 'TRI_FAN', {'pos': [(0, 0), (region.width, 0), (region.width, height), (0, height)]})
     blend = gpu.state.blend_get()
@@ -310,9 +367,29 @@ def draw():
         shader.bind()
         shader.uniform_float('color', (0, 0, 0, 0.5))
         batch.draw(shader)
-        blf.position(font, 10 * scale, 7 * scale, 0)
         blf.color(font, 0.9, 0.9, 0.9, 1)
-        blf.draw(font, '  |  '.join(parts))
+        for index, line in enumerate(lines):
+            blf.size(font, 11 * scale)
+            y = height - (16 + 15 * index) * scale
+            has_swatch = swatch is not None and index == len(lines) - 1
+            suffix = 35 * scale + blf.dimensions(font, state['hex'])[0] if has_swatch else 0
+            width = blf.dimensions(font, line)[0]
+            if width:
+                blf.size(font, min(11 * scale, max(6 * scale, 11 * scale * (region.width - 20 * scale - suffix) / width)))
+            blf.position(font, 10 * scale, y, 0)
+            blf.draw(font, line)
+        if swatch is not None:
+            x = 22 * scale + blf.dimensions(font, lines[-1])[0]
+            y = height - (18 + 15 * (len(lines) - 1)) * scale
+            right, top = x + 22 * scale, y + 11 * scale
+            chip = batch_for_shader(shader, 'TRI_FAN', {
+                'pos': [(x, y), (right, y), (right, top), (x, top)],
+            })
+            shader.bind()
+            shader.uniform_float('color', (*swatch, 1.0))
+            chip.draw(shader)
+            blf.position(font, right + 7 * scale, y + 2 * scale, 0)
+            blf.draw(font, state['hex'])
     finally:
         gpu.state.blend_set(blend)
 

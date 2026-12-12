@@ -1,10 +1,10 @@
 ﻿# RenderView PRO
 
-RenderView PRO is a Windows-first Blender extension for detached render inspection. Version 0.0.21 adds a crosshair for active pixel inspection and clearer Raw/Display labels alongside the dedicated viewer toolbar, channel inspection and render backgrounds for Blender 5.2.5 LTS.
+RenderView PRO is a Windows-first Blender extension for detached render inspection. Version 0.0.33 adds a crosshair for active pixel inspection and clearer Raw/Display labels alongside the dedicated viewer toolbar, channel inspection and render backgrounds for Blender 5.2.5 LTS.
 
 ## Try the prototype
 
-1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `dist/renderview_pro-0.0.21.zip` and enable RenderView PRO if Blender leaves it disabled.
+1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `dist/renderview_pro-0.0.33.zip` and enable RenderView PRO if Blender leaves it disabled.
 2. Choose **Render → RenderView PRO → Open Viewer**. The detached Image Editor displays Blender's Render Result. The header provides **Render**, **Fit**, and **1:1**. Click the current zoom percentage for presets from 12.5% to 400% or **Reset View**. **Shift+F** also resets to a centered Fit in the viewer. The gear beside Render opens **Render Settings** for the active camera, width, height, scale, and Cycles or EEVEE samples. During a render, Blender shows its progress bar with a Stop **×** button. Press N in that editor to show its RenderView PRO sidebar.
 3. Choose **Render → RenderView PRO → Render in Viewer** to open or reuse the detached viewer while rendering. **Native Blender Render Display** controls native renders started with F12 or the standard Render menu.
 4. Close the detached editor using the window close control. Disabling the extension removes its menu, header, sidebar and keymap. If the detached window is still open, it remains available as a regular Blender editor with its native header restored.
@@ -23,9 +23,9 @@ The background icon beside **A** opens a standard dropdown: Black (default), Che
 
 ## Pixel inspection
 
-Complete a render through the viewer, then hover over the image. The bottom readout labels **X:**, **Y:**, **R:**, **G:**, **B:** and **A:** and shows display-color HEX. Coordinates are zero based, with the origin at the bottom left. Click the **eyedropper button beside the background control** to hide/show the readout; it starts enabled and remembers the choice for the session. Its black backing is 50% transparent.
+Complete a render through the viewer, then hover over the image. The bottom readout labels **X:**, **Y:**, **R:**, **G:**, **B:** and **A:** and groups Display sRGB RGBA, HSV, HEX with a swatch, and Raw RGBA in a compact strip. The strip uses two lines in narrower windows. The native click sampler is suppressed inside the detached viewer. Coordinates are zero based, with the origin at the bottom left. Click the **eyedropper button beside the background control** to hide/show the readout; it starts enabled and remembers the choice for the session. Its black backing is 50% transparent.
 
-Press **N**, select **RenderView PRO**, and expand **Pixel Inspector** for both Raw and Display values, a color swatch, the Raw/Display selector and a matching **Pixel Readout** checkbox. Details remain available with the bottom bar hidden. Leaving the image retains a labeled last sample so you can open the sidebar.
+Press **N**, select **RenderView PRO**, and expand **Pixel Inspector** for both Raw and Display values, HSV, a HEX swatch and a matching **Pixel Readout** checkbox. Details remain available with the bottom bar hidden. Leaving the image retains a labeled last sample so you can open the sidebar.
 
 With the readout enabled, the pointer becomes a **crosshair** over inspectable image pixels. Leaving the image, switching the readout off, deactivating the window or disabling the extension restores the native cursor. Mouse clicks yield cursor control to native sampling, panning and UI controls; hover resumes on ordinary pointer movement.
 
@@ -34,6 +34,18 @@ Choose **Display** for the visible sRGB color. **Raw linear** is the source's li
 Raw values preserve the original buffer, including negative/HDR float values and premultiplied alpha. Byte-image raw values are normalized encoded input values; float buffers are scene linear. Display RGBA uses straight RGB and Blender's current OpenColorIO config, view, look, exposure and gamma, without the chosen background or channel isolation. HEX is **#RRGGBBAA**, clipped and rounded to 8-bit sRGB; the swatch shows that display color with transparency. Changing the readout never edits image pixels.
 
 The native Render Result's Python buffer is unavailable, so hover reads the matching captured Combined image after completion. Live renders, uncaptured slots/layers/views, multilayer images, and unmatched renders explicitly show unavailable; keep using Blender's native sampler for those. Native sampling and middle-mouse pan bindings are preserved. Data images report raw values without a color transform or HEX. Display/HEX conversion is currently verified for SDR sRGB with curves and white balance disabled; unsupported settings retain raw values and direct you to the native sampler. Physical hover/sampler coexistence and large-image performance remain user-demo checks.
+
+Use **Open** or **Ctrl+O** in the detached viewer to inspect a PNG or single-layer EXR. Fixtures are in tests/images. A failed open leaves the current image visible.
+
+The **Save** menu offers **Save Original** for a byte-for-byte PNG or EXR copy and **Save As** for 8-bit RGBA PNG or 32-bit float RGBA EXR. Completed renders have an EXR original. The export excludes viewer overlays, background, and channel isolation. Existing destinations are refused.
+
+The toolbar **Copy** button, **Save → Copy Displayed Image**, or **Ctrl+C** copies the full image through Blender's native 8-bit clipboard conversion. The copy excludes zoom, pan, viewer overlays, background and channel isolation. Transparency on paste depends on the receiving application.
+
+The **Render Info** button shows recorded settings for the completed render or file details for an opened image. Its editable note belongs to the current viewer image and is kept for that image in the session.
+
+The bottom status row shows render state, zoom, channel, and available image metadata above the pixel readout. The eyedropper toggle hides or shows both rows.
+
+The native toolbar groups Render, Open/Save/Copy, channels, utilities, view, and Render Info from left to right. Hover an icon for its label.
 
 ## Build and test
 
@@ -70,3 +82,5 @@ Pop-Location
 ```
 
 The build script creates `dist` and runs Blender from there. The UI tests write their results under `dist`.
+
+

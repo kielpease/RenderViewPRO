@@ -138,8 +138,15 @@ def step():
             fake = SimpleNamespace(key=window.as_pointer(),window=window,pointer=None,timer=tracker['timer'])
             for event_type in ('ESC','F12','RIGHTMOUSE','MIDDLEMOUSE','LEFTMOUSE','WHEELUPMOUSE'):
                 assert inspector.RENDERVIEWPRO_OT_inspect.modal(fake,bpy.context,SimpleNamespace(type=event_type,value='PRESS')) == {'PASS_THROUGH'}
+            region = next(r for r in area.regions if r.type == 'WINDOW')
+            native = next(item for item in bpy.context.window_manager.keyconfigs.user.keymaps['Image'].keymap_items
+                          if item.idname == 'image.sample' and item.active)
+            click = SimpleNamespace(type=native.type, value='PRESS', mouse_x=region.x + region.width // 2,
+                                    mouse_y=region.y + region.height // 2)
+            assert inspector.RENDERVIEWPRO_OT_inspect.modal(fake, bpy.context, click) == {'RUNNING_MODAL'}
+            click.type = 'MIDDLEMOUSE'
+            assert inspector.RENDERVIEWPRO_OT_inspect.modal(fake, bpy.context, click) == {'PASS_THROUGH'}
             area.spaces.active.display_channels = 'COLOR_ALPHA'
-            bpy.context.window_manager.renderview_pro_inspector.mode = 'RAW'
             area.spaces.active.show_region_ui = True
             stage = 6
         elif stage == 6:
@@ -152,6 +159,7 @@ def step():
             with bpy.context.temp_override(window=window):
                 bpy.ops.screen.screenshot(filepath=str(shown_path))
             assert pixel_values.format_rgba((1,2,3,4)) == 'R: 1  G: 2  B: 3  A: 4'
+            assert pixel_values.format_hsv((0, 0.5, 1, 0.25)) == 'H: 210.0°  S: 100.0%  V: 100.0%'
             bpy.context.window_manager.renderview_pro_inspector.show_readout = False
             stage = 70
         elif stage == 70:
@@ -169,7 +177,6 @@ def step():
             assert hidden > 0.01, ('Reference canvas must be non-black',hidden)
             assert abs(shown/hidden - 0.5) < 0.08, ('Expected 50% transparent black backing',shown,hidden,shown/hidden)
             bpy.context.window_manager.renderview_pro_inspector.show_readout = True
-            bpy.context.window_manager.renderview_pro_inspector.mode = 'DISPLAY'
             stage = 71
         elif stage == 71:
             with bpy.context.temp_override(window=window):
