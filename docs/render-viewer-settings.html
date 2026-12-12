@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- When a milestone changes viewer settings, recheck behavior, recapture affected screenshots, and update the tested versions below. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choose a render viewer | RenderView PRO</title>
+  <style>
+    :root { color-scheme: light dark; font: 100%/1.6 system-ui, sans-serif; }
+    body { margin: 0; background: Canvas; color: CanvasText; }
+    main { max-width: 55rem; margin: auto; padding: 2rem clamp(1rem, 4vw, 3rem) 4rem; }
+    h1, h2 { line-height: 1.2; }
+    h2 { margin-top: 2.2rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid GrayText; padding: .65rem; text-align: left; vertical-align: top; }
+    figure { margin: 1.2rem 0; }
+    img { display: block; max-width: 100%; height: auto; border: 1px solid GrayText; border-radius: .35rem; }
+    figcaption, .version { margin-top: .4rem; font-size: .9rem; }
+    pre { overflow-x: auto; padding: .8rem; background: ButtonFace; color: ButtonText; border-radius: .35rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>RenderView PRO documentation</p>
+    <h1>Choose a render viewer</h1>
+    <p class="version">Tested with RenderView PRO 0.0.34 and Blender 5.2.5 LTS on Windows.</p>
+  </header>
+
+  <h2>What each setting does</h2>
+  <p>Both settings apply when you start a regular Blender render from the Render menu or its shortcut.</p>
+  <table>
+    <thead><tr><th scope="col">Setting</th><th scope="col">What opens</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Open Viewer on Native Render</th><td>RenderView PRO opens alongside any automatic display Blender is configured to use. With <strong>New Window</strong>, two windows may open. With <strong>None</strong>, only RenderView PRO opens.</td></tr>
+      <tr><th scope="row">Use as Default Render Viewer</th><td>Only RenderView PRO opens. The extension sets Blender’s automatic render display to <strong>None</strong> while this option is enabled. Turning it off restores the previous display mode.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Use as Default Render Viewer</strong> takes precedence when enabled. <kbd>F11</kbd> still runs Blender’s native View Render command.</p>
+
+  <h2>Where to change the settings</h2>
+  <p>In the main Blender window, go to <strong>Render → RenderView PRO</strong>. This menu has both checkboxes and the <strong>Native Blender Render Display</strong> submenu.</p>
+  <figure>
+    <img src="images/render-menu.png" width="236" height="164" alt="RenderView PRO menu with Use as Default Render Viewer unchecked and Open Viewer on Native Render checked.">
+    <figcaption>Both settings together in the RenderView PRO menu.</figcaption>
+  </figure>
+  <p>In the detached viewer, click the <strong>gear beside the eyedropper</strong> to open Render Settings. The default-viewer checkbox is at the bottom. Both settings are also available under <strong>Edit → Preferences → Add-ons → RenderView PRO</strong>. Use <strong>Save Preferences</strong> if automatic preference saving is off.</p>
+  <figure>
+    <img src="images/viewer-toolbar.png" width="710" height="27" alt="Detached viewer toolbar with the Render Settings gear just right of the blue eyedropper.">
+    <figcaption>The Render Settings gear in the viewer toolbar.</figcaption>
+  </figure>
+  <figure>
+    <img src="images/render-settings.png" width="343" height="177" alt="Render Settings popup with Camera, Width, Height, Scale, Samples, and the default viewer checkbox at the bottom.">
+    <figcaption>Render Settings in the detached viewer.</figcaption>
+  </figure>
+
+  <h2>Open the viewer from a custom toolbar</h2>
+  <p>Call this operator from Blender’s Python Console to open or focus the viewer without starting a render.</p>
+  <pre><code>bpy.ops.renderview_pro.open()</code></pre>
+  <p>For a button in a toolbar’s <code>draw()</code> method, use the same operator ID.</p>
+  <pre><code>layout.operator("renderview_pro.open", text="Open RenderView PRO")</code></pre>
+</main>
+</body>
+</html>

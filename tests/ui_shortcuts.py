@@ -129,8 +129,11 @@ def step():
             with ctx.temp_override(window=detached):
                 assert bpy.ops.wm.window_close() == {'FINISHED'}
             assert len(windows) == 1
-            viewer._preferences(ctx).open_for_native_render = True
-            ctx.preferences.view.render_display_type = 'NONE'
+            preferences = viewer._preferences(ctx)
+            preferences.open_for_native_render = False
+            ctx.preferences.view.render_display_type = 'WINDOW'
+            preferences.use_default_viewer = True
+            assert ctx.preferences.view.render_display_type == 'NONE'
             events.clear()
             assert invoke(main, bpy.ops.render.render) == {'RUNNING_MODAL'}
             state = "native_render"
@@ -142,15 +145,18 @@ def step():
             with ctx.temp_override(window=detached):
                 assert bpy.ops.wm.window_close() == {'FINISHED'}
             assert len(windows) == 1
-            ctx.preferences.view.render_display_type = 'WINDOW'
+            viewer._preferences(ctx).use_default_viewer = False
+            assert ctx.preferences.view.render_display_type == 'WINDOW'
             assert invoke(main, bpy.ops.render.view_show) == {'FINISHED'}
             state = "view"
         elif state == "view" and len(windows) == 2:
             assert any(area.type == 'IMAGE_EDITOR' for window in windows
                        if window != main and viewer._viewer_area(window) is None
                        for area in window.screen.areas)
+            viewer._preferences(ctx).use_default_viewer = True
             assert bpy.ops.preferences.addon_disable(module=viewer.__name__) == {'FINISHED'}
-            log.write_text(f"PASS reopens the viewer for opt-in native renders and explicit viewer renders, restores the snapshot, and preserves native View Render. {events}\n"
+            assert ctx.preferences.view.render_display_type == 'WINDOW'
+            log.write_text(f"PASS default viewer on native render, preference restoration, snapshot, and native View Render. {events}\n"
                            f"Live Render Result samples (size, pixel count): {sorted(live_samples)}\n",
                            encoding="utf-8")
             bpy.ops.wm.quit_blender()

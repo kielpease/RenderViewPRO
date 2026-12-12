@@ -1,10 +1,12 @@
 ﻿# RenderView PRO
 
-RenderView PRO is a Windows-first Blender extension for detached render inspection. Version 0.0.33 adds a crosshair for active pixel inspection and clearer Raw/Display labels alongside the dedicated viewer toolbar, channel inspection and render backgrounds for Blender 5.2.5 LTS.
+RenderView PRO is a Windows-first Blender extension for detached render inspection. Version 0.0.34 adds a crosshair for active pixel inspection and clearer Raw/Display labels alongside the dedicated viewer toolbar, channel inspection and render backgrounds for Blender 5.2.5 LTS.
+
+For screenshots and an explanation of the two viewer options, open the [Render Viewer Settings guide](docs/render-viewer-settings.html) in a browser.
 
 ## Try the prototype
 
-1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `dist/renderview_pro-0.0.33.zip` and enable RenderView PRO if Blender leaves it disabled.
+1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `dist/renderview_pro-0.0.34.zip` and enable RenderView PRO if Blender leaves it disabled.
 2. Choose **Render → RenderView PRO → Open Viewer**. The detached Image Editor displays Blender's Render Result. The header provides **Render**, **Fit**, and **1:1**. Click the current zoom percentage for presets from 12.5% to 400% or **Reset View**. **Shift+F** also resets to a centered Fit in the viewer. The gear beside Render opens **Render Settings** for the active camera, width, height, scale, and Cycles or EEVEE samples. During a render, Blender shows its progress bar with a Stop **×** button. Press N in that editor to show its RenderView PRO sidebar.
 3. Choose **Render → RenderView PRO → Render in Viewer** to open or reuse the detached viewer while rendering. **Native Blender Render Display** controls native renders started with F12 or the standard Render menu.
 4. Close the detached editor using the window close control. Disabling the extension removes its menu, header, sidebar and keymap. If the detached window is still open, it remains available as a regular Blender editor with its native header restored.
@@ -47,6 +49,10 @@ The bottom status row shows render state, zoom, channel, and available image met
 
 The native toolbar groups Render, Open/Save/Copy, channels, utilities, view, and Render Info from left to right. Hover an icon for its label.
 
+Enable **Use as Default Render Viewer** in the viewer's Render Settings or extension preferences to replace Blender's automatic render display. Turning it off restores the prior display mode. Blender's native View Render shortcut remains available.
+
+For a custom toolbar, use the operator identifier `renderview_pro.open` with `layout.operator`, or call `bpy.ops.renderview_pro.open()` from Blender's Python console.
+
 ## Build and test
 
 From the workspace root, set the Blender executable path:
@@ -82,5 +88,3 @@ Pop-Location
 ```
 
 The build script creates `dist` and runs Blender from there. The UI tests write their results under `dist`.
-
-

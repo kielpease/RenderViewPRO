@@ -20,6 +20,7 @@ _toolbar_icons = None
 _native_render_scene = None
 _native_viewer_opened = False
 _native_enabled = True
+_previous_native_display = ""
 _viewer_size = window_size.ViewerSize()
 _check_restored_windows = True
 _viewer_screen_key = "renderview_pro_viewer"
@@ -194,7 +195,7 @@ def _monitor_viewer():
         _close_restored_viewers(context)
     preferences = _preferences(context)
     if preferences is not None:
-        _native_enabled = preferences.open_for_native_render
+        _update_native_render(preferences, context)
     _remember_view(context)
     if _session.scene is not None:
         for window in context.window_manager.windows:
@@ -247,13 +248,48 @@ def _after_file_load(_filepath):
     _check_restored_windows = True
 
 
-def _update_native_render(preferences, _context):
-    global _native_enabled
-    _native_enabled = preferences.open_for_native_render
+def _restore_native_display(context):
+    global _previous_native_display
+    view = context.preferences.view
+    if _previous_native_display and view.render_display_type == 'NONE':
+        view.render_display_type = _previous_native_display
+    _previous_native_display = ""
+
+
+def _update_native_render(preferences, context):
+    global _native_enabled, _previous_native_display
+    _native_enabled = preferences.use_default_viewer or preferences.open_for_native_render
+    if bpy.app.background or context is None:
+        return
+    view = context.preferences.view
+    if preferences.use_default_viewer:
+        if view.render_display_type != 'NONE':
+            preferences.previous_native_display = view.render_display_type
+            view.render_display_type = 'NONE'
+        saved = preferences.previous_native_display
+        _previous_native_display = saved if saved in {'AREA', 'SCREEN', 'WINDOW'} else ""
+    elif _previous_native_display:
+        _restore_native_display(context)
+        preferences.previous_native_display = ""
+
+
+def _draw_viewer_preferences(layout, preferences):
+    layout.prop(preferences, "use_default_viewer")
+    row = layout.row()
+    row.enabled = not preferences.use_default_viewer
+    row.prop(preferences, "open_for_native_render")
 
 
 class RENDERVIEWPRO_Preferences(bpy.types.AddonPreferences):
     bl_idname = __package__
+
+    use_default_viewer: bpy.props.BoolProperty(
+        name="Use as Default Render Viewer",
+        description="Open RenderView PRO instead of Blender's automatic render display",
+        default=False,
+        update=_update_native_render,
+    )
+    previous_native_display: bpy.props.StringProperty(options={'HIDDEN'})
 
     open_for_native_render: bpy.props.BoolProperty(
         name="Open Viewer on Native Render",
@@ -263,7 +299,7 @@ class RENDERVIEWPRO_Preferences(bpy.types.AddonPreferences):
     )
 
     def draw(self, context):
-        self.layout.prop(self, "open_for_native_render")
+        _draw_viewer_preferences(self.layout, self)
 
 
 class RENDERVIEWPRO_OT_open(bpy.types.Operator):
@@ -398,7 +434,7 @@ class RENDERVIEWPRO_MT_render(bpy.types.Menu):
         self.layout.separator()
         preferences = _preferences(context)
         if preferences is not None:
-            self.layout.prop(preferences, "open_for_native_render")
+            _draw_viewer_preferences(self.layout, preferences)
         self.layout.menu("RENDERVIEWPRO_MT_settings")
 
 
@@ -431,6 +467,10 @@ class RENDERVIEWPRO_MT_settings(bpy.types.Menu):
 
     def draw(self, context):
         view = context.preferences.view
+        preferences = _preferences(context)
+        if preferences is not None and preferences.use_default_viewer:
+            self.layout.label(text="RenderView PRO is the default viewer")
+            return
         for mode in ('NONE', 'AREA', 'SCREEN', 'WINDOW'):
             self.layout.prop_enum(view, "render_display_type", mode)
 
@@ -600,6 +640,10 @@ class RENDERVIEWPRO_PT_render_settings(bpy.types.Panel):
             layout.prop(scene.cycles, "samples", text="Samples")
         elif render.engine == 'BLENDER_EEVEE':
             layout.prop(scene.eevee, "taa_render_samples", text="Samples")
+        preferences = _preferences(context)
+        if preferences is not None:
+            layout.separator()
+            layout.prop(preferences, "use_default_viewer")
 
 
 class RENDERVIEWPRO_PT_image_info(bpy.types.Panel):
@@ -722,7 +766,9 @@ def register():
     for handlers, callback in _handlers:
         handlers.append(callback)
     preferences = _preferences(bpy.context)
-    _native_enabled = preferences is None or preferences.open_for_native_render
+    _native_enabled = True
+    if preferences is not None:
+        _update_native_render(preferences, bpy.context)
     _check_restored_windows = True
     bpy.app.timers.register(_monitor_viewer, persistent=True)
     bpy.types.TOPBAR_MT_render.append(_draw_render_menu)
@@ -753,6 +799,7 @@ def unregister():
     pixel_inspector.unregister()
     background.unregister()
     if not bpy.app.background:
+        _restore_native_display(bpy.context)
         for handlers, callback in _handlers:
             handlers.remove(callback)
         if bpy.app.timers.is_registered(_finish_render):

@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 0.0.34
+
+- Add Use as Default Render Viewer to Render Settings and extension preferences.
+- Document the Open Viewer Python operator for custom toolbars.
+
 ## 0.0.33
 
 - Apply approved floppy-disk Save and frame-with-image Fit icons.
@@ -161,6 +166,7 @@
 - Prototype a detached Image Editor showing Blender's Render Result.
 - Add the RenderView PRO menu, scoped Fit operator, header status and sidebar.
 - Add Windows packaging and Blender integration probes for viewer lifecycle, native shortcuts, and Cycles and EEVEE render capture.
+
 
 
 
