@@ -1,13 +1,15 @@
 schema_version = "1.0.0"
 id = "renderview_pro"
-version = "0.0.34"
+version = "0.0.47"
 name = "RenderView PRO"
 tagline = "Prototype a detached render viewer"
 maintainer = "RenderView PRO contributors"
 type = "add-on"
 blender_version_min = "5.2.0"
 license = ["SPDX:GPL-3.0-or-later"]
-platforms = ["windows-x64"]
+
+[permissions]
+files = "Read images and store exports, kept renders and notes"
 
 [build]
 paths_exclude_pattern = ["__pycache__/", "*.pyc"]

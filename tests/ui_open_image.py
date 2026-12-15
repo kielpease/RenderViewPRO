@@ -15,6 +15,7 @@ from renderview_pro import pixel_inspector, pixel_values
 
 def test():
     viewer.register()
+    assert not bpy.context.window_manager.renderview_pro_inspector.show_readout
     menu_modes = {}
 
     def menu_operator(identifier, *, text=None):
@@ -81,6 +82,28 @@ def test():
                 else:
                     assert result == {'CANCELLED'}
                 assert path.read_bytes() == before
+            # Choosing PNG from Save Original converts an EXR instead of
+            # requiring users to know the difference between a name and a format.
+            path = Path(directory) / 'original-converted'
+            assert bpy.ops.renderview_pro.save_image(
+                filepath=str(path), original=True, file_format='PNG',
+            ) == {'FINISHED'}
+            png = path.with_suffix('.png')
+            assert png.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+            exported = bpy.data.images.load(str(png))
+            assert tuple(exported.size) == (64,64)
+            assert pixel_values.read_pixel(exported,0,63)[3] == 0
+            bpy.data.images.remove(exported)
+            # The chosen dropdown format controls the extension, even if the
+            # filename still has the other supported suffix.
+            wrong_suffix = Path(directory) / 'selected-exr.png'
+            assert bpy.ops.renderview_pro.save_image(
+                filepath=str(wrong_suffix), original=False, file_format='OPEN_EXR',
+            ) == {'FINISHED'}
+            assert not wrong_suffix.exists()
+            exported = bpy.data.images.load(str(wrong_suffix.with_suffix('.exr')))
+            assert pixel_values.read_pixel(exported,63,63)[0] > 3
+            bpy.data.images.remove(exported)
             assert area.spaces.active.image == image
     viewer.unregister()
     if hwnd is not None:
@@ -91,7 +114,7 @@ def run():
     log = ROOT / 'dist/ui-open-image.log'
     try:
         test()
-        log.write_text('PASS image open, original byte copy, PNG alpha, EXR HDR, and overwrite protection')
+        log.write_text(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; image open, original byte copy, PNG alpha, EXR HDR, overwrite protection, format selection/extension sync, Original-to-PNG conversion and readout default off')
     except Exception:
         log.write_text(traceback.format_exc())
     bpy.ops.wm.quit_blender()

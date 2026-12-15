@@ -23,8 +23,19 @@ with TemporaryDirectory(dir=ROOT / 'dist') as directory:
         ) == {'FINISHED'}
         assert (Path(directory) / package / "blender_manifest.toml").is_file()
         assert addon in bpy.context.preferences.addons
+        preferences = bpy.context.preferences.addons[addon].preferences
+        assert preferences.bl_rna.properties['use_windows_save_dialog'].name == 'Use Windows File Dialogs'
+        assert preferences.use_windows_save_dialog is True
+        preferences.use_windows_save_dialog = False
+        assert preferences.use_windows_save_dialog is False
         bpy.ops.renderview_pro.open.get_rna_type()
         bpy.ops.renderview_pro.render.get_rna_type()
+        bpy.ops.renderview_pro.keep.get_rna_type()
+        bpy.ops.renderview_pro.slot_select.get_rna_type()
+        bpy.ops.renderview_pro.wipe.get_rna_type()
+        bpy.ops.renderview_pro.open_guard.get_rna_type()
+        assert not bpy.context.window_manager.renderview_pro_comparison.enabled
+        assert preferences.slot_storage_directory == ''
         assert bpy.ops.extensions.package_uninstall(
             repo_index=index, repo_directory=directory, pkg_id=package,
         ) == {'FINISHED'}

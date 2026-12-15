@@ -7,6 +7,7 @@ import bpy
 from bpy.app.handlers import persistent
 
 from . import image_info
+from . import image_refs
 
 
 class RenderSession:
@@ -91,7 +92,7 @@ class RenderSession:
         self.result_valid = False
         self.render_slot = None
         if self.image is not None:
-            bpy.data.images.remove(self.image)
+            image_refs.remove(self.image)
             self.image = None
         if self.directory is not None:
             self.directory.cleanup()

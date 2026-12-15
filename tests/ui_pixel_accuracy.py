@@ -58,6 +58,7 @@ def step():
             obj.location = (0,0,5)
             scene.camera = obj
             viewer.register()
+            bpy.context.window_manager.renderview_pro_inspector.show_readout = True
             viewer._viewer_size.remember = lambda zoom=None: None
             bpy.ops.renderview_pro.open()
             window = next(w for w in bpy.context.window_manager.windows if viewer._viewer_area(w))

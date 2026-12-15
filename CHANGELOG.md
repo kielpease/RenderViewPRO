@@ -1,4 +1,103 @@
-﻿# Changelog
+# Changelog
+
+## 0.0.47
+
+- Add an Open options arrow with Open as A, Open into Slot and Open as B. Imports preserve A, archive original PNG/EXR bytes and preview the imported slot; plain slot import preserves the existing B reference.
+- Make B assignment part of the atomic slot insertion, retaining existing Keep behavior. Cancelled/full imports preserve current images and the library; imports require a free slot.
+- Verify storage transactions and actual Blender File View target routing on Blender 5.2.5 LTS (`5f2fd03c4701`) using disposable PNG/EXR fixtures. Stable untouched.
+
+## 0.0.46
+
+- Replace the persistent Open protection editing popup with a transient choice menu. Cancel dismisses it without continuing Open or Save; native popup regions take priority over viewer tracking.
+- Open the save file picker directly from the Save icon and Ctrl+S, removing the intermediate Save menu. Use Save Original until that image revision has a successful export, then Save As. Cancellation/failure does not change the mode, and a new revision starts fresh.
+- Disable the toolbar Save action while saving is unavailable.
+- Verify the actual Cancel mouse click, immediate viewer shortcut response, first EXR byte-copy save, subsequent Save As, save cancellation/history, new-image mode, protection and Blender File View continuation on Blender 5.2.5 LTS (`5f2fd03c4701`) using disposable PNG/EXR fixtures. Stable untouched.
+
+## 0.0.45
+
+- Label Current Render as A, add an A/B toolbar button alongside Space, and retain A as the Alpha-channel shortcut.
+- Add W / wipe control, draggable divider, vertical/horizontal orientation and shared native zoom/pan. Align unequal image dimensions at a common lower-left pixel origin and show a size notice, without stretching images.
+- Match B's SDR display preview to native view transforms, exposure/gamma and channel intensity. Extract R/G/B before the view transform. Pixel inspection reads the actual A/B source beneath the cursor; originals remain unchanged.
+- Add Keep & Open, Save & Open, Discard/Open and Cancel for an unprotected A revision. Guard Ctrl+O, preserve A through cancelled/failed picks, saves and Keep, and save A even while B is selected. Continue through both Windows and Blender File View dialogs; routine Render remains unprompted.
+- Put Render Info's Note first and storage last. Composite thumbnail title/control strips into their own thumbnail colors, preventing the main render showing through them.
+- Verify native screenshot comparisons, divider events, unequal-size A/B pan, protection failure/cancellation, real Blender File View continuation, thumbnail backdrop independence, Undo/Redo and packaging on Blender 5.2.5 LTS (`5f2fd03c4701`). Wipe is an 8-bit SDR sRGB preview; HDR/data displays retain native full-image A/B. Stable untouched.
+
+## 0.0.44
+
+- Replace slot Name/Lock text with Info and lock/unlock icons; retain × removal. Move B selectors to the upper-right corner and highlight the active reference green. Add overlay hover tooltips.
+- Add Slot Info with editable name/note, compact metadata, expandable details and the kept original path. Keep note edits synchronized with current/selected images.
+- Explain each channel's intensity in its own tooltip; RGB describes full color and Alpha explains transparency/opacity. Include assigned shortcuts and add a white Alpha swatch matching R/G/B.
+- Use consistent icon buttons for Save, Render Settings and Render Info. Route Ctrl+S to the viewer Save Original dialog instead of native scene/image save handling.
+- Show automatic/custom/temporary active storage paths in preferences, Render Info and Slot Info; distinguish a retained active library from a pending destination.
+- Verify actual popup drawing, slot icon/B clicks, Ctrl+S dispatch and cancellation, metadata/note edits, storage resolution, header restoration, Undo recovery and comparison hotkeys on Blender 5.2.5 LTS (`5f2fd03c4701`), using disposable PNG/EXR scenes. macOS/Linux hardware validation remains pending; stable untouched.
+
+## 0.0.43
+
+- Reproduce and fix viewer Ctrl+Z undoing the source scene and leaving removed Image RNA references that break drawing and reopening.
+- Ignore scene undo/redo shortcuts over the owned viewer canvas/header, while retaining native text editing and other editors' shortcuts.
+- Preserve current image descriptors, metadata/notes and selected slot across native scene Undo/Redo; rebind or reload images, rebuild thumbnail caches and refresh viewer ownership afterward.
+- Fall back to the retained EXR capture after scene Undo invalidates Render Result, while keeping live renders native. Guard stale image cleanup and source access.
+- Verify factory-startup PNG and Cycles EXR Undo/Redo, selected slots, thumbnail caches, close/reopen, source-scene undo, comparison shortcuts and package installation on Blender 5.2.5 LTS (`5f2fd03c4701`). Stable remains untouched.
+
+## 0.0.42
+
+- Make the Slots left-edge resize target wider, highlight it on hover and show a horizontal resize cursor. Scale thumbnail height with width while preserving image proportions.
+- Restore the dragged width across Blender restarts. Limit the drawer to 180–600 UI units and 45% of available canvas width; temporarily clamp smaller windows without replacing the saved preference.
+- Add viewer-only Space comparison between Current Render/Home and reference B. From an unrelated slot, return to Current first. Preserve native keymaps, text/dialog input, current images and reference identity; missing or unassigned B leaves Current intact.
+- Verify native drawer and comparison events, fresh-process width restoration, min/max/narrow-window constraints and the Cycles Pixel Inspector regression on Blender 5.2.5 LTS (`5f2fd03c4701`). Wipe and macOS/Linux hardware validation remain pending.
+
+## 0.0.41
+
+- Replace the native Slots sidebar with a viewer-local overlay, keeping toolbar, render canvas and pixel footer geometry fixed across open/close.
+- Enlarge previews, select slots by clicking images, and put B, rename, lock and remove controls on translucent strips over thumbnails.
+- Add overlay scrolling and left-edge resizing with width persistence. Suppress pixel sampling/crosshair over the drawer and keep wheel events from zooming the render.
+- Generate larger thumbnails while continuing to read existing libraries. Full-resolution originals remain lazy-loaded.
+- Verify native mouse events, geometry and main-viewport N-panel preservation on Blender 5.2.5 LTS. The previously collapsed live sidebar was not automatically restored; macOS/Linux hardware testing remains pending.
+
+## 0.0.40
+
+- Begin M3 with Keep/K, eight numbered kept-image slots, a scrollable sidebar toggled by Slots/S, and independent Current Render/Home.
+- Preserve unchanged PNG/EXR originals, metadata and notes in a project-local versioned library. Keep commits originals and thumbnails before the atomic index; repeated Keep does not duplicate a revision.
+- Add aspect-preserving thumbnails with blue selection and a green B reference marker; Set B, rename, lock, confirmed removal and confirmed replacement of the oldest unlocked slot.
+- Restore kept images after restarting Blender, lazily load selected full-resolution images, remember sidebar visibility and migrate an unsaved temporary library on first project save.
+- Protect existing libraries on copy/thumbnail/index failures, identity collisions, corrupt indexes, concurrent writers and changed eviction confirmations. Retain removed slot assets and a previous index for recovery.
+- Verify three distinct factory-startup Cycles and EEVEE captures, fresh-process restoration, original checksums, metadata/notes, missing-file protection, native K/S/Home events, transactions and migration on Blender 5.2.5 LTS (`5f2fd03c4701`). A/B toggling, wipe, Open protection, Frames and sidebar width persistence remain pending; macOS/Linux hardware validation remains pending.
+
+## 0.0.39
+
+- Add Windows Open for PNG/single-layer EXR images, with combined and individual file-type filters.
+- Rename the preference to Use Windows File Dialogs and apply it to Open and both Save actions, preserving the existing saved choice.
+- Put Blender Open File Type and Save Format below the filename/actions row. Parent them to the native execution panel so Blender includes both rows in its height instead of clipping the selector.
+- Keep Blender overwrite confirmation after its browser closes. Cancelled/failed opens preserve the current image.
+- Verify native Windows Open selection/cancellation, actual Blender Open/Save dialogs and screenshots, PNG/EXR output and simulated platform routing on Blender 5.2.5 LTS using factory-startup Cycles scenes.
+
+## 0.0.38
+
+- Add Use Windows Save Dialog to extension preferences on Windows, enabled by default; turning it off restores Blender File View.
+- Always use Blender File View on macOS/Linux, with PNG/EXR Format below the filename/actions row and explicit overwrite confirmation.
+- Load Windows dialog code only when selected on Windows; remove the package's Windows-only platform restriction.
+- Verify installed preference properties, Blender dialogs, PNG/EXR exports and cancellation on Blender 5.2.5 LTS with factory-startup Cycles scenes. Simulated macOS/Linux imports and routing pass; hardware validation remains pending.
+
+## 0.0.37
+
+- Use Windows Save As for both save actions, with PNG/OpenEXR in Save as type below the filename.
+- Keep native overwrite confirmation over the open picker; No returns to the picker and Cancel preserves existing files.
+- Preserve the exact path approved by Windows, original-copy/conversion defaults, atomic replacement and direct-call overwrite protection.
+- Verify on Blender 5.2.5 LTS using disposable Cycles scenes, native dialogs and PNG/EXR regressions.
+
+## 0.0.36
+
+- Replace the existing-file error with an explicit Overwrite/Cancel confirmation in Save Original and Save As; Cancel is the default.
+- Write approved replacements to a sibling temporary file and atomically swap after writing succeeds, preserving the old destination on encoding/copy/replacement failures.
+- Keep direct EXEC saves protected unless overwrite is explicitly approved. Reset approval on every new save dialog.
+- Verify PNG/EXR replacement, original byte copies, actual popup approval/cancellation and simulated failures on Blender 5.2.5 LTS.
+
+## 0.0.35
+
+- Add PNG/OpenEXR format dropdowns to Save Original and Save As, keeping filename extensions and file filters synchronized.
+- Allow PNG conversion from Save Original for an EXR render; keep byte-for-byte copying when the original format is selected. Clearly show whether the dialog will copy or convert.
+- Default Pixel Inspector off; keep the eyedropper toggle available to enable it.
+- Verify actual Blender save dialogs after a disposable Cycles render, PNG transparency, EXR HDR values, unchanged original copies and overwrite protection on Blender 5.2.5 LTS.
 
 ## 0.0.34
 

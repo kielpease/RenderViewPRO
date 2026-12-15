@@ -1,12 +1,12 @@
-﻿# RenderView PRO
+# RenderView PRO
 
-RenderView PRO is a Windows-first Blender extension for detached render inspection. Version 0.0.34 adds a crosshair for active pixel inspection and clearer Raw/Display labels alongside the dedicated viewer toolbar, channel inspection and render backgrounds for Blender 5.2.5 LTS.
+RenderView PRO is a Windows-first Blender extension for detached render inspection. Version 0.0.47 adds Open into Slot and Open as B, preserving current image A. Current Render is labeled A; the A key continues to inspect Alpha. Kept images and notes restore from project storage after restarting Blender. Pixel Inspector starts off by default on Blender 5.2.5 LTS. The package permits all platforms; macOS/Linux hardware validation is still pending.
 
 For screenshots and an explanation of the two viewer options, open the [Render Viewer Settings guide](docs/render-viewer-settings.html) in a browser.
 
 ## Try the prototype
 
-1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `dist/renderview_pro-0.0.34.zip` and enable RenderView PRO if Blender leaves it disabled.
+1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `dist/renderview_pro-0.0.47.zip` and enable RenderView PRO if Blender leaves it disabled.
 2. Choose **Render → RenderView PRO → Open Viewer**. The detached Image Editor displays Blender's Render Result. The header provides **Render**, **Fit**, and **1:1**. Click the current zoom percentage for presets from 12.5% to 400% or **Reset View**. **Shift+F** also resets to a centered Fit in the viewer. The gear beside Render opens **Render Settings** for the active camera, width, height, scale, and Cycles or EEVEE samples. During a render, Blender shows its progress bar with a Stop **×** button. Press N in that editor to show its RenderView PRO sidebar.
 3. Choose **Render → RenderView PRO → Render in Viewer** to open or reuse the detached viewer while rendering. **Native Blender Render Display** controls native renders started with F12 or the standard Render menu.
 4. Close the detached editor using the window close control. Disabling the extension removes its menu, header, sidebar and keymap. If the detached window is still open, it remains available as a regular Blender editor with its native header restored.
@@ -25,7 +25,7 @@ The background icon beside **A** opens a standard dropdown: Black (default), Che
 
 ## Pixel inspection
 
-Complete a render through the viewer, then hover over the image. The bottom readout labels **X:**, **Y:**, **R:**, **G:**, **B:** and **A:** and groups Display sRGB RGBA, HSV, HEX with a swatch, and Raw RGBA in a compact strip. The strip uses two lines in narrower windows. The native click sampler is suppressed inside the detached viewer. Coordinates are zero based, with the origin at the bottom left. Click the **eyedropper button beside the background control** to hide/show the readout; it starts enabled and remembers the choice for the session. Its black backing is 50% transparent.
+Pixel Inspector starts **off**. Complete a render through the viewer, enable the **eyedropper button**, then hover over the image. The bottom readout labels **X:**, **Y:**, **R:**, **G:**, **B:** and **A:** and groups Display sRGB RGBA, HSV, HEX with a swatch, and Raw RGBA in a compact strip. The strip uses two lines in narrower windows. The native click sampler is suppressed inside the detached viewer. Coordinates are zero based, with the origin at the bottom left. The eyedropper hides/shows the readout and remembers your choice for the session. Its black backing is 50% transparent.
 
 Press **N**, select **RenderView PRO**, and expand **Pixel Inspector** for both Raw and Display values, HSV, a HEX swatch and a matching **Pixel Readout** checkbox. Details remain available with the bottom bar hidden. Leaving the image retains a labeled last sample so you can open the sidebar.
 
@@ -37,21 +37,57 @@ Raw values preserve the original buffer, including negative/HDR float values and
 
 The native Render Result's Python buffer is unavailable, so hover reads the matching captured Combined image after completion. Live renders, uncaptured slots/layers/views, multilayer images, and unmatched renders explicitly show unavailable; keep using Blender's native sampler for those. Native sampling and middle-mouse pan bindings are preserved. Data images report raw values without a color transform or HEX. Display/HEX conversion is currently verified for SDR sRGB with curves and white balance disabled; unsupported settings retain raw values and direct you to the native sampler. Physical hover/sampler coexistence and large-image performance remain user-demo checks.
 
-Use **Open** or **Ctrl+O** in the detached viewer to inspect a PNG or single-layer EXR. Fixtures are in tests/images. A failed open leaves the current image visible.
+Use **Open** or **Ctrl+O** in the detached viewer to inspect a PNG or single-layer EXR. Fixtures are in tests/images. Cancelling or failing to open leaves the current image visible. Windows Open offers PNG and OpenEXR together, PNG only, or OpenEXR only in its file-type dropdown.
 
-The **Save** menu offers **Save Original** for a byte-for-byte PNG or EXR copy and **Save As** for 8-bit RGBA PNG or 32-bit float RGBA EXR. Completed renders have an EXR original. The export excludes viewer overlays, background, and channel isolation. Existing destinations are refused.
+On Windows, **Preferences → Add-ons → RenderView PRO → Use Windows File Dialogs** is on by default and controls **Open**, **Save Original**, and **Save As** together. Your previous save-dialog choice is retained on upgrade. Windows Save As offers **PNG (*.png)** or **OpenEXR (*.exr)** in **Save as type**, directly below **File name**. Windows supplies an omitted extension; an explicitly typed PNG or EXR extension determines the output format. Save Blender Preferences to retain the checkbox setting.
+
+Turn that checkbox off to use **Blender File View** for both opening and saving. macOS and Linux always use Blender File View and do not show the Windows-only checkbox. **File Type** in Open and **Format** in Save appear below the filename/actions row. Open filters the file list without changing the selected filename; Save synchronizes the PNG/EXR extension. OS routing and these Blender dialogs were tested on Windows; actual macOS/Linux rendering, GPU drawing, clipboard and window behavior remain unverified.
+
+**Save Original** initially selects the source format (EXR for completed renders) and makes a byte-for-byte copy when that format is kept. Choosing a different format converts the image. To save a render as PNG, select **PNG** in either dialog. **Save As** exports 8-bit RGBA PNG or 32-bit float RGBA EXR. Export excludes viewer overlays, background, and channel isolation.
+
+When the destination exists, Windows shows **Confirm Save As** over the still-open file picker. Choose **Yes** to replace it or **No** to return to the picker and change the name or format. **Cancel** closes the picker without saving. With Blender File View, Blender closes the picker before the separate **Replace existing image?** confirmation opens over the viewer; choose **Overwrite** or **Cancel** (default). In either mode the replacement is fully written to a temporary file in that folder before an atomic swap; a failed encode/write/replacement leaves the previous file intact. Direct Python EXEC calls refuse existing destinations unless `overwrite=True` is explicitly supplied.
 
 The toolbar **Copy** button, **Save → Copy Displayed Image**, or **Ctrl+C** copies the full image through Blender's native 8-bit clipboard conversion. The copy excludes zoom, pan, viewer overlays, background and channel isolation. Transparency on paste depends on the receiving application.
 
-The **Render Info** button shows recorded settings for the completed render or file details for an opened image. Its editable note belongs to the current viewer image and is kept for that image in the session.
+The **Render Info** button places the editable **Note** at the top, recorded settings/file details in the middle, and the resolved storage box at the bottom. Its editable note belongs to that image. Notes for kept images are saved with their slot library, including edits made while browsing a kept slot.
 
 The bottom status row shows render state, zoom, channel, and available image metadata above the pixel readout. The eyedropper toggle hides or shows both rows.
 
-The native toolbar groups Render, Open/Save/Copy, channels, utilities, view, and Render Info from left to right. Hover an icon for its label.
+The toolbar groups Render, Open/Save/Copy, channels, utilities, view, and Render Info from left to right. Save, Render Settings and Render Info use matching icon buttons. Save and Ctrl+S open the file picker immediately, with no intermediate menu. The first save of an image uses Save Original; after a successful save, later presses use Save As. Cancelled/failed saves leave the first-save mode unchanged; a new image starts fresh. This choice is tracked per image revision during the session. Alpha has a white intensity swatch alongside the R/G/B color swatches. Hover a control for its purpose and assigned shortcut: F12 render, Ctrl+O open, Ctrl+S viewer Save Original, Ctrl+C copy, K keep, S slots, Home current, Space compare, R/G/B/A individual channels, C RGB, F or Shift+F fit/reset, and Numpad 1 for 1:1. RGB displays full color; individual channel tooltips describe intensity as grayscale.
 
 Enable **Use as Default Render Viewer** in the viewer's Render Settings or extension preferences to replace Blender's automatic render display. Turning it off restores the prior display mode. Blender's native View Render shortcut remains available.
 
 For a custom toolbar, use the operator identifier `renderview_pro.open` with `layout.operator`, or call `bpy.ops.renderview_pro.open()` from Blender's Python console.
+
+Undo shortcuts (**Ctrl+Z**, **Ctrl+Shift+Z**, **Ctrl+Y**) over the viewer canvas/header are ignored because inspection has no scene undo history. Undo/Redo from the main Blender window remains native. The viewer reloads file-backed current/kept images, metadata and notes after Blender rebuilds its image datablocks. If a source file is missing, recovery reports it and leaves the viewer usable for another open/render. Text fields retain native editing behavior.
+
+## Keep and Slots
+
+1. Complete a render or open an image, then click **Keep** or press **K** over the viewer. The unchanged original is stored in slot **01**, older slots move down, and the newest kept image becomes the green **B** reference. The button changes to **Kept**; repeating K does not create another copy of the same revision.
+2. Click the **Slots** toolbar icon or press **S** to show the right-side Slots overlay. It starts hidden and remembers visibility and width. Drag its highlighted left edge (horizontal resize cursor) to resize; previews grow proportionally. Width restores after restarting Blender. The normal range is 180–600 UI units, capped at 45% of available canvas width; narrow windows temporarily reduce the effective size while preserving your saved preference. Scroll over the drawer to browse eight numbered positions. Click an image to preview its slot. Translucent bottom controls provide **Info**, **Lock/Unlock**, and **×** removal icons. Each thumbnail has a **B** selector at its upper right; the active reference is green. Hover a control for its purpose and any assigned shortcut. A blue thumbnail border marks the selected slot. Opening or closing Slots leaves the canvas, toolbar and pixel footer in place and does not resize Blender's N sidebar.
+3. Click **A / Current Render** or press **Home** over the image, to return to the independent current image. Browsing slots never replaces that image or changes the B reference. Keep always keeps the current image, even when an older slot is being previewed.
+4. Each slot has an upper-right **B** selector and bottom **Info**, **Lock/Unlock**, and **Remove** icons. **Info** opens metadata and the original file location, with editable name and note; **More Metadata** reveals additional recorded fields. Locked slots cannot be removed or evicted. When all eight positions are occupied, Keep asks before replacing the oldest unlocked slot; Cancel is the default. If all are locked, Keep refuses to replace one.
+
+For a saved project, the default library is `//RenderViewPRO/<blend_filename>/` (for example, `RenderViewPRO/MyScene.blend/`). The library contains UUID-named original PNG/EXR files, small thumbnails, metadata/notes, and `index.json`. Render captures remain 32-bit EXR originals; imported PNGs remain PNG originals. Keep finishes after the image/thumbnail writes and atomic index commit succeed. Full-resolution kept images load when selected or used as wipe B; thumbnail browsing does not decode every original.
+
+Reopen the same project and open Slots to restore its library. **Preferences → Add-ons → RenderView PRO → Storage Base Override** optionally supplies another base folder; project-specific subfolders isolate same-name projects. Changing that setting or saving an already-saved project under a new name selects another library; the prior library stays in its original location. The storage box below the preference shows the actual resolved library path, even in Automatic mode. The same information appears in **Render Info** and **Slot Info**, alongside the displayed/kept original path. Unsaved projects show their active temporary folder and save requirement. A pending destination is distinguished from the retained active library.
+
+**Unsaved projects use temporary storage.** Save the project before closing Blender or disabling the extension to retain those slots. The first save copies and commits the temporary library to the project folder. A failed migration retains the temporary originals and shows an error in Slots. If the destination already contains another library, choose an empty storage override before closing Blender.
+
+This continues M3. **A/B** in the toolbar or **Space** alternates **A (Current Render/Home)** and the slot marked **B**. From an unrelated slot, the first Space returns to Current; the next shows B. The current image and B assignment stay intact. With no B, Space leaves Current visible. A missing/unreadable B reports an error while retaining Current. Space applies over the viewer canvas, leaving text fields, dialogs, other editors and modified Space shortcuts to Blender. **W** or the wipe icon enables a draggable split between A and B. Drag the divider; the adjacent rotate icon switches vertical/horizontal. Wheel zoom and middle-mouse pan apply to both. A/B or Space returns to full images; Home returns to A. Different dimensions use a common pixel scale and lower-left origin, with a visible size notice; B is clipped to A's frame and uncovered pixels show the background. Wipe uses a cached 8-bit SDR sRGB display preview; original PNG/EXR data and raw pixel values remain intact. HDR displays and data images use native full-image A/B instead. The pixel readout identifies the A or B source under the pointer. Keep before routine rendering when you want to preserve A; Render still replaces A without prompting. Frames remains pending. Removing/replacing a visible slot retains its original files for recovery, so eight visible slots are not a disk-space cap; archive cleanup is future work. A prior index is retained as `index.previous.json`. Corrupt indexes are reported rather than silently reset. A write-lock left by a crashed process requires recovery after confirming no other Blender instance is writing that library. Large-image performance and real macOS/Linux behavior remain unverified.
+
+Use the arrow beside **Open** for **Open as A**, **Open into Slot**, or **Open as B**. Slot imports preview the new slot while preserving A and the existing B reference; Open as B assigns the import as B. Both preserve original PNG/EXR bytes in the library and skip A's replacement prompt. Imports require a free slot; a full library is left intact. The folder button and Ctrl+O retain protected Open as A.
+
+## Protect A when opening
+
+Open and Ctrl+O ask before replacing an A revision that has not been kept or exported:
+
+- **Keep & Open** stores A, including metadata and notes, then opens the file picker. A full slot library keeps its existing replacement confirmation; cancelled/failed Keep stops Open.
+- **Save & Open** saves A through the selected Windows/Blender dialog, then opens the picker. This saves A even when a kept B is being viewed. Cancelled or failed saving stops the flow. Keep is the option that preserves library notes.
+- **Discard / Open** chooses a replacement without archiving A.
+- **Cancel** closes the protection menu, stops Open, and leaves the current image and view intact. Escape or clicking outside also dismisses the menu.
+
+A is replaced only when the chosen file loads successfully. Cancelling either file picker or choosing an invalid file preserves A. Already kept/exported revisions skip the prompt; editing an unkept exported image's note asks again. Routine Render remains uninterrupted. Save and Copy use the active full image, excluding the wipe divider and viewer overlays.
 
 ## Build and test
 
@@ -68,6 +104,17 @@ Push-Location dist
 & $rvBlender --background --factory-startup --python-exit-code 1 --python (Join-Path $rvTests 'pass_export_probe.py') -- BLENDER_EEVEE
 & $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_smoke.py')
 & $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_header.py')
+& $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_open_image.py')
+& $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_save_dialog.py')
+& $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_open_dialog.py')
+& $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_save_fallback.py')
+& $rvBlender --background --factory-startup --python-exit-code 1 --python (Join-Path $rvTests 'slot_store_probe.py')
+& $rvBlender --background --factory-startup --python-exit-code 1 --python (Join-Path $rvTests 'slots_migration_probe.py')
+& $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_slots.py')
+$rvSlotLibrary = (Get-Content (Join-Path (Get-Location).Path 'slots-test-library-path.txt') -Raw).Trim()
+& $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_slots.py') -- --restore $rvSlotLibrary
+& $rvBlender --factory-startup --enable-event-simulate --python (Join-Path $rvTests 'ui_slots_hotkeys.py')
+& $rvBlender --background --factory-startup --python-exit-code 1 --python (Join-Path $rvTests 'overwrite_probe.py')
 & $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_channels.py')
 & $rvBlender --background --factory-startup --python-exit-code 1 --python (Join-Path $rvTests 'pixel_values_probe.py')
 & $rvBlender --factory-startup --python (Join-Path $rvTests 'ui_pixel_inspector.py') -- CYCLES

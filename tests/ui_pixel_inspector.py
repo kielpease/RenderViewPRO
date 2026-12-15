@@ -47,6 +47,8 @@ def step():
             native_bindings = bindings()
             assert any(b[0]=='image.sample' for b in native_bindings)
             viewer.register()
+            assert not bpy.context.window_manager.renderview_pro_inspector.show_readout
+            bpy.context.window_manager.renderview_pro_inspector.show_readout = True
             viewer._viewer_size.remember = lambda zoom=None: None
             scene = bpy.context.scene
             scene.render.engine = engine

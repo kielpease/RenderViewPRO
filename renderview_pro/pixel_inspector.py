@@ -12,22 +12,25 @@ from . import image_info
 _enabled = False
 _area_for_window = None
 _session = None
+_home_action = None
 _handle = None
 _instances = {}
 _states = {}
 
 
-def _set_cursor(tracker, active):
-    if active == tracker.get('cursor_active', False):
+def _set_cursor(tracker, active, cursor=None):
+    shape=cursor or ('CROSSHAIR' if active else None)
+    if shape == tracker.get('cursor_shape'):
         return
     try:
-        if active:
-            tracker['window'].cursor_modal_set('CROSSHAIR')
+        if shape:
+            tracker['window'].cursor_modal_set(shape)
         else:
             tracker['window'].cursor_modal_restore()
     except (ReferenceError, RuntimeError):
         pass
     tracker['cursor_active'] = active
+    tracker['cursor_shape'] = shape
 
 
 def _sync_cursor(key):
@@ -108,6 +111,8 @@ def status_groups(space, image, session, rendering):
         status += ' · Last completed render' if image is not None and image == session.image else (
             ' · Opened image' if image is not None else ' · Partial preview'
         )
+    if not rendering and image is not None and image.get('renderview_slot_label'):
+        status = image['renderview_slot_label']
     groups = [status, f'{space.zoom_percentage:.1f}%']
     groups.append({
         'COLOR_ALPHA': 'RGB', 'COLOR': 'RGB', 'ALPHA': 'Alpha', 'RED': 'Red',
@@ -150,6 +155,9 @@ def _native_sample_click(context, area, event):
 def current_state(context):
     state = _states.setdefault(context.window.as_pointer(), {})
     image, reason = source_image(context.area.spaces.active)
+    from . import comparison
+    if state.get('side')=='B' and comparison.enabled() and comparison._reference is not None:
+        image=comparison._reference
     if image is None or state.get('image', image.as_pointer()) != image.as_pointer():
         state.clear()
         state['message'] = reason or 'Hover the image to inspect pixels'
@@ -157,7 +165,7 @@ def current_state(context):
         # A last sample must follow current view settings, even if the pointer
         # has moved into another Blender window to change color management.
         display, reason = pixel_values.display_rgba(image, context.window.scene, state['raw'],
-            render_view=True if context.area.spaces.active.image.type == 'RENDER_RESULT' else None)
+            render_view=True if state.get('side')!='B' and context.area.spaces.active.image.type == 'RENDER_RESULT' else None)
         if display != state.get('display'):
             state['display'] = display
             state['hex'] = pixel_values.hex_rgba(display)
@@ -183,6 +191,17 @@ def update_sample(window, area, x, y):
         and r.x <= wx < r.x+r.width and r.y <= wy < r.y+r.height for r in area.regions)
     bottom = footer_height(bpy.context, area) if bpy.context.window_manager.renderview_pro_inspector.show_readout else 0
     position = pixel_position(region, x, y, *image.size) if not covered and 0 <= x < region.width and bottom <= y < region.height else None
+    from . import comparison
+    side=comparison_side()
+    if position is not None:
+        sample=comparison.sample(region,x,y)
+        if sample is not None:
+            image,position,reason=sample
+            side='B'
+            if position is None:
+                state.clear()
+                state['message']=reason
+                return
     if position is None:
         # The last valid sample remains available while opening the sidebar.
         state['last'] = True
@@ -197,8 +216,8 @@ def update_sample(window, area, x, y):
         state['message'] = 'Pixel buffer unavailable'
         return
     display, reason = pixel_values.display_rgba(image, window.scene, raw,
-        render_view=True if area.spaces.active.image.type == 'RENDER_RESULT' else None)
-    state.update(image=image.as_pointer(), position=position, raw=raw, display=display,
+        render_view=True if side!='B' and area.spaces.active.image.type == 'RENDER_RESULT' else None)
+    state.update(image=image.as_pointer(), side=side,position=position, raw=raw, display=display,
         hex=pixel_values.hex_rgba(display), reason=reason, last=False,
         format='float/HDR' if image.is_float and any(v < 0 or v > 1 for v in raw[:3]) else 'float' if image.is_float else '8-bit',
         data=image.colorspace_settings.is_data, alpha=image.alpha_mode, message='')
@@ -206,10 +225,17 @@ def update_sample(window, area, x, y):
         bpy.context.window_manager.renderview_pro_inspector.swatch = (*pixel_values.swatch_rgb(display), 1.0)
 
 
+def comparison_side():
+    from . import slots
+    if slots.selected_image() is None:
+        return 'A'
+    return 'B' if slots._store is not None and slots._selected==slots._store.data['reference'] else ''
+
+
 class RENDERVIEWPRO_InspectorSettings(bpy.types.PropertyGroup):
     show_readout: bpy.props.BoolProperty(name='Pixel Readout',
         description='Show or hide the bottom pixel readout; details remain in N > RenderView PRO > Pixel Inspector',
-        default=True, update=_redraw_viewers)
+        default=False, update=_redraw_viewers)
     swatch: bpy.props.FloatVectorProperty(name='Display Color', subtype='COLOR_GAMMA', size=4,
         min=0, max=1, default=(0, 0, 0, 1))
 
@@ -249,6 +275,19 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
             if area is None:
                 self.stop()
                 return {'CANCELLED'}
+            if getattr(context,'region_popup',None) is not None or (context.region is not None and context.region.type=='TEMPORARY'):
+                tracker['pointer']=None
+                tracker['cursor_suspended']=True
+                _set_cursor(tracker,False)
+                return {'PASS_THROUGH'}
+            action=_home_action(context,self.window,area,event) if _home_action is not None else False
+            if action:
+                tracker['pointer']=None
+                tracker['cursor_suspended']=True
+                _set_cursor(tracker,False,'MOVE_X' if action=='RESIZE' else None)
+                return {'RUNNING_MODAL'}
+            if tracker.get('cursor_shape')=='MOVE_X':
+                _set_cursor(tracker,False)
             if event.type == 'WINDEACTIVATE':
                 tracker['pointer'] = None
                 _set_cursor(tracker, False)
@@ -342,6 +381,8 @@ def draw():
     if 'raw' in state:
         label = 'Data' if state['data'] else 'Raw linear' if state['format'].startswith('float') else 'Raw encoded'
         position = ('Last  ' if state.get('last') else '') + f"X: {state['position'][0]}  Y: {state['position'][1]}"
+        if state.get('side'):
+            position=state['side']+'  |  '+position
         raw = f'{label} RGBA    ' + pixel_values.format_rgba(state['raw'])
         display = state['display']
         if display is None:
@@ -414,8 +455,9 @@ def clear():
     _states.clear()
 
 
-def register(area_for_window, session):
-    global _enabled, _area_for_window, _session, _handle
+def register(area_for_window, session, home_action=None):
+    global _enabled, _area_for_window, _session, _handle, _home_action
+    _home_action = home_action
     _area_for_window, _session = area_for_window, session
     for cls in (RENDERVIEWPRO_InspectorSettings, RENDERVIEWPRO_OT_inspect, RENDERVIEWPRO_PT_inspector):
         bpy.utils.register_class(cls)
@@ -426,7 +468,8 @@ def register(area_for_window, session):
 
 
 def unregister():
-    global _enabled, _handle
+    global _enabled, _handle, _home_action
+    _home_action = None
     _enabled = False
     for key in tuple(_instances):
         _stop(key)
