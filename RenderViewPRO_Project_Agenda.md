@@ -90,6 +90,8 @@ Build 0.0.46 addresses the user-reported protection Cancel behavior with a trans
 
 Build 0.0.47 adds Open into Slot and Open as B through the Open options arrow. Both preserve A; plain slot import preserves B and explicit B import assigns it in the same atomic index commit. Imports require a free slot, with cancellation/full-library refusal preserving existing state. Storage and factory-startup PNG/EXR File View checks pass on Blender 5.2.5 LTS (`5f2fd03c4701`). Clear-current protection and remaining M3 items stay pending. Stable untouched; user demo pending.
 
+User approved 0.0.47 for stable on December 15, 2026. The stable directory now contains only renderview_pro-0.0.47.zip, copied byte-for-byte from the validated test archive.
+
 - [x] Current Render is independent of slots; initial eight slots in a vertical scrollable viewer overlay, framed aspect-preserving thumbnails, numbered 01–08, blue selected border, green B reference marker. Current Render is also fixed in the viewer toolbar; Home returns to current.
 - [ ] Slots and Frames toolbar buttons; both hidden on first launch, remember previous state and dimensions. Slots/S and visibility persistence are implemented in 0.0.40; 0.0.41 adds overlay width persistence. Frames remains pending. Do not imply a working timeline.
 - [x] Keep/K inserts the current original revision at slot 01 and shifts older entries; B becomes newest kept. Repeated Keep for the same revision is a no-op (button Kept/disabled). Keep reports success after original/thumbnail writes and atomic index commit. New captures/imports have new revision IDs; notes and display changes do not duplicate a revision. M4 region merges must create a new revision when implemented.
