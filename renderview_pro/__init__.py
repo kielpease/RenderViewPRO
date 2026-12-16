@@ -104,12 +104,15 @@ def _close_restored_viewers(context):
 
 
 _opened_image = None
+_current_cleared = False
 
 
 def _replace_opened_image(image=None):
-    global _opened_image
+    global _opened_image, _current_cleared
     slots.current()
     previous, _opened_image = _opened_image, image
+    if image is not None:
+        _current_cleared = False
     _refresh_viewer()
     if image_refs.alive(previous) and not previous.users:
         bpy.data.images.remove(previous)
@@ -119,6 +122,8 @@ def _display_image():
     _discard_removed_images()
     if _session.status != 'Rendering' and slots.selected_image() is not None:
         return slots.selected_image()
+    if _current_cleared and _session.status != 'Rendering':
+        return None
     if _opened_image is not None and _session.status != 'Rendering':
         return _opened_image
     if _session.status in {"Cancelled", "Render failed", "Capture failed"} and _session.image:
@@ -273,11 +278,14 @@ def _refresh_viewer(preserve_origin=False):
 
 
 def _finish_render():
+    global _current_cleared
     if _session.scene is None:
         return None
     if bpy.app.is_job_running('RENDER'):
         return 0.1
     _session.finish()
+    if _session.status == 'Complete':
+        _current_cleared = False
     if _session.status == 'Complete' and _opened_image is not None:
         _replace_opened_image()
     else:
@@ -360,6 +368,7 @@ def _monitor_viewer():
 @persistent
 def _before_file_load(_filepath):
     global _native_render_scene, _native_viewer_opened, _viewer, _opened_image,_undo_images
+    global _current_cleared
     _undo_images=None
     comparison.disable()
     comparison.clear()
@@ -374,6 +383,7 @@ def _before_file_load(_filepath):
     _native_viewer_opened = False
     _viewer = None
     _opened_image = None
+    _current_cleared = False
     render_session.session.clear()
     pixel_inspector.clear()
 
@@ -784,6 +794,40 @@ class RENDERVIEWPRO_OT_open_image(bpy.types.Operator, ImportHelper):
         return {'FINISHED'}
 
 
+class RENDERVIEWPRO_OT_clear_current(bpy.types.Operator):
+    bl_idname = 'renderview_pro.clear_current'
+    bl_label = 'Clear Current Image'
+    bl_description = 'Clear A and retain kept slots and reference B (Ctrl+Shift+Delete)'
+    approved: bpy.props.BoolProperty(options={'HIDDEN','SKIP_SAVE'})
+    expected: bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (RENDERVIEWPRO_OT_open_image.poll(context) and _current_source() is not None
+                and context.region is not None and context.region.type in {'WINDOW', 'HEADER'})
+
+    def execute(self, context):
+        global _current_cleared
+        if self.approved and self.expected != open_guard.revision():
+            self.report({'ERROR'}, 'Current A changed; choose Clear again')
+            return {'CANCELLED'}
+        try:
+            if not self.approved and open_guard.needed():
+                return bpy.ops.renderview_pro.open_guard('INVOKE_DEFAULT',clear_after=True)
+            # Flush any edited slot note before changing the current image.
+            slots.current()
+        except (OSError,RuntimeError,ValueError) as failure:
+            self.report({'ERROR'}, f'Could not clear current image: {failure}')
+            return {'CANCELLED'}
+        comparison.disable()
+        comparison.clear()
+        pixel_inspector.clear()
+        _current_cleared = True
+        _session.clear()
+        _replace_opened_image()
+        return {'FINISHED'}
+
+
 class RENDERVIEWPRO_MT_open(bpy.types.Menu):
     bl_label='Open Image Options'
 
@@ -804,6 +848,7 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
     bl_idname = "renderview_pro.save_image"
     bl_label = "Save Image"
     open_after:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
+    clear_after:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
     save_current:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
     expected_current:bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
 
@@ -872,7 +917,7 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
 
     def execute(self, context):
         if self.expected_current and self.expected_current!=open_guard.revision():
-            self.report({'ERROR'},'Current A changed while saving; Open was stopped')
+            self.report({'ERROR'},'Current A changed while saving; the action was stopped')
             return {'CANCELLED'}
         image, reason = (_current_source(),'Current A is unavailable') if self.save_current else pixel_inspector.source_image(context.space_data)
         if image is None:
@@ -894,7 +939,8 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
                     raise FileExistsError("Destination already exists; explicitly approve overwrite")
                 bpy.ops.renderview_pro.confirm_overwrite('INVOKE_DEFAULT',
                     filepath=str(destination), original=self.original, file_format=self.file_format,
-                    open_after=self.open_after,save_current=self.save_current,expected_current=self.expected_current)
+                    open_after=self.open_after,clear_after=self.clear_after,
+                    save_current=self.save_current,expected_current=self.expected_current)
                 return {'FINISHED'}
             if self.original and destination.suffix.lower() == source.suffix.lower():
                 if image.source != 'FILE' or source.suffix.lower() not in {'.png', '.exr'}:
@@ -907,9 +953,9 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
             return {'CANCELLED'}
         self.report({'INFO'}, f"Saved {destination.name}")
         open_guard.saved(image)
-        if self.open_after:
+        if self.open_after or self.clear_after:
             try:
-                open_guard.resume(context,self.expected_current)
+                return open_guard.resume(context,self.expected_current,self.clear_after)
             except (RuntimeError,ValueError) as failure:
                 self.report({'ERROR'},str(failure))
                 return {'CANCELLED'}
@@ -950,6 +996,7 @@ class RENDERVIEWPRO_OT_confirm_overwrite(bpy.types.Operator):
     original: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     file_format: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     open_after:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
+    clear_after:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
     save_current:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
     expected_current:bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
 
@@ -970,7 +1017,8 @@ class RENDERVIEWPRO_OT_confirm_overwrite(bpy.types.Operator):
     def execute(self, context):
         return bpy.ops.renderview_pro.save_image('EXEC_DEFAULT', filepath=self.filepath,
             original=self.original, file_format=self.file_format, overwrite=True,
-            open_after=self.open_after,save_current=self.save_current,expected_current=self.expected_current)
+            open_after=self.open_after,clear_after=self.clear_after,
+            save_current=self.save_current,expected_current=self.expected_current)
 
 
 class RENDERVIEWPRO_OT_copy_image(bpy.types.Operator):
@@ -1148,6 +1196,7 @@ def _draw_header(self, context):
     save_button.enabled=RENDERVIEWPRO_OT_save_image.poll(context)
     save_button.operator('renderview_pro.toolbar',text='',icon='FILE_TICK').action='SAVE'
     row.operator("renderview_pro.copy_image", text="", icon='DUPLICATE')
+    row.operator("renderview_pro.clear_current", text="", icon='X')
     keep_row = row.row(align=True)
     keep_row.enabled = not active and not slots.kept()
     keep_row.operator_context = 'INVOKE_DEFAULT'
@@ -1215,6 +1264,7 @@ _CLASSES = (
     RENDERVIEWPRO_Preferences, RENDERVIEWPRO_OT_open, RENDERVIEWPRO_OT_render,
     RENDERVIEWPRO_OT_fit, RENDERVIEWPRO_OT_actual_size, RENDERVIEWPRO_MT_settings,
     RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom, RENDERVIEWPRO_OT_channel, RENDERVIEWPRO_OT_open_image,
+    RENDERVIEWPRO_OT_clear_current,
     RENDERVIEWPRO_MT_open,RENDERVIEWPRO_OT_save_image, RENDERVIEWPRO_PT_save_format, RENDERVIEWPRO_OT_confirm_overwrite,
     RENDERVIEWPRO_OT_copy_image, RENDERVIEWPRO_MT_save,
     RENDERVIEWPRO_PT_probe, RENDERVIEWPRO_PT_render_settings, RENDERVIEWPRO_PT_image_info,RENDERVIEWPRO_OT_toolbar,
@@ -1331,6 +1381,8 @@ def register():
         _keymap_items.append((keymap, item))
         item = keymap.keymap_items.new("renderview_pro.copy_image", 'C', 'PRESS', ctrl=True)
         _keymap_items.append((keymap, item))
+        item = keymap.keymap_items.new("renderview_pro.clear_current", 'DEL', 'PRESS', ctrl=True, shift=True)
+        _keymap_items.append((keymap, item))
         item = keymap.keymap_items.new("renderview_pro.fit", 'F', 'PRESS', shift=True)
         _keymap_items.append((keymap, item))
         for identifier,key in (('keep','K'),('slots_toggle','S')):
@@ -1355,6 +1407,7 @@ def register():
 
 def unregister():
     global _viewer, _native_render_scene, _opened_image, _toolbar_icons
+    global _current_cleared
     comparison.unregister()
     open_guard.unregister()
     slots.unregister()
@@ -1388,6 +1441,7 @@ def unregister():
         _session.clear()
     _viewer = None
     _opened_image = None
+    _current_cleared = False
     _native_render_scene = None
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)

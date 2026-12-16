@@ -53,8 +53,13 @@ def start():
         area = viewer._viewer_area(window)
         assert not area.spaces.active.show_gizmo_navigate
         calls = draw_calls(window, area)
+        for method, _, keywords in calls:
+            if 'icon' in keywords:
+                icons = bpy.types.UILayout.bl_rna.functions[method].parameters['icon'].enum_items
+                assert keywords['icon'] in icons, (method, keywords['icon'])
         assert any(name == 'operator' and args[0] == 'renderview_pro.render' for name, args, kw in calls)
         actions = [args[0] for name, args, _ in calls if name in {'operator', 'menu'}]
+        assert actions.index('renderview_pro.clear_current') < actions.index('renderview_pro.keep')
         assert actions.index('renderview_pro.open_image') < actions.index('renderview_pro.toolbar')
         assert actions.index('renderview_pro.toolbar') < actions.index('renderview_pro.copy_image')
         assert actions.index('renderview_pro.copy_image') < actions.index('renderview_pro.channel')

@@ -78,6 +78,8 @@ This continues M3. **A/B** in the toolbar or **Space** alternates **A (Current R
 
 Use the arrow beside **Open** for **Open as A**, **Open into Slot**, or **Open as B**. Slot imports preview the new slot while preserving A and the existing B reference; Open as B assigns the import as B. Both preserve original PNG/EXR bytes in the library and skip A's replacement prompt. Imports require a free slot; a full library is left intact. The folder button and Ctrl+O retain protected Open as A.
 
+In test build 0.0.49, use the **×** button or **Ctrl+Shift+Delete** to clear the current image A. An unprotected image offers **Keep & Clear**, **Save & Clear**, **Discard / Clear**, and **Cancel**. Kept slots and reference B stay available. Keep & Clear requires a free slot.
+
 ## Protect A when opening
 
 Open and Ctrl+O ask before replacing an A revision that has not been kept or exported:

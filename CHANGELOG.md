@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.50
+
+- Route middle-mouse drags over the detached canvas to Blender's image pan, including when the native pixel sampler is bound to the same button.
+
+## 0.0.49
+
+- Restore the full toolbar by using Blender's X icon for Clear Current. Validate toolbar icons against the installed Blender API.
+
+## 0.0.48
+
+- Add Clear Current Image with Keep, Save, Discard and Cancel protection. Preserve kept slots and reference B. Keep & Clear requires a free slot.
+
 ## 0.0.47
 
 - Add an Open options arrow with Open as A, Open into Slot and Open as B. Imports preserve A, archive original PNG/EXR bytes and preview the imported slot; plain slot import preserves the existing B reference.

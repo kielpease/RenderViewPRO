@@ -131,13 +131,17 @@ def status_groups(space, image, session, rendering):
     return groups
 
 
-def _native_sample_click(context, area, event):
-    if event.type not in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'} or event.value != 'PRESS':
-        return False
+def _canvas_region(area, event):
     x, y = getattr(event, 'mouse_x', -1), getattr(event, 'mouse_y', -1)
     regions = [r for r in area.regions if r.width > 1 and r.height > 1
                and r.x <= x < r.x + r.width and r.y <= y < r.y + r.height]
-    if not regions or any(r.type != 'WINDOW' for r in regions):
+    return regions[0] if len(regions) == 1 and regions[0].type == 'WINDOW' else None
+
+
+def _native_sample_click(context, area, event):
+    if event.type not in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'} or event.value != 'PRESS':
+        return False
+    if _canvas_region(area, event) is None:
         return False
     keymap = context.window_manager.keyconfigs.user.keymaps.get('Image')
     if keymap is None:
@@ -298,12 +302,21 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
                 tracker['pointer'] = (event.mouse_x, event.mouse_y)
                 tracker['cursor_suspended'] = False
             elif event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'} and event.value == 'PRESS':
-                if _native_sample_click(context, area, event):
-                    return {'RUNNING_MODAL'}
                 # Yield the cursor before Blender starts sampling, panning or
                 # editing a control; resume on the next ordinary pointer move.
                 tracker['cursor_suspended'] = True
                 _set_cursor(tracker, False)
+                if event.type == 'MIDDLEMOUSE' and not any(
+                    getattr(event, modifier, False) for modifier in ('ctrl', 'alt', 'oskey')
+                ):
+                    region = _canvas_region(area, event)
+                    if region is not None and context.window == self.window:
+                        with context.temp_override(window=self.window, area=area, region=region):
+                            if bpy.ops.image.view_pan.poll():
+                                bpy.ops.image.view_pan('INVOKE_DEFAULT')
+                        return {'RUNNING_MODAL'}
+                if _native_sample_click(context, area, event):
+                    return {'RUNNING_MODAL'}
             if not context.window_manager.renderview_pro_inspector.show_readout and not area.spaces.active.show_region_ui:
                 return {'PASS_THROUGH'}
             if tracker['pointer'] is not None and event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', 'TIMER'}:
