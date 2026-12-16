@@ -32,6 +32,7 @@ _viewer_screen_key = "renderview_pro_viewer"
 _native_header_draw = None
 _undo_images = None
 _image_view_sequence=0
+_pending_view_origin=None
 
 
 def _draw_image_header(self, context):
@@ -236,44 +237,67 @@ def _remember_view(context):
 
 
 def _refresh_viewer(preserve_origin=False):
-    global _image_view_sequence
+    global _image_view_sequence, _pending_view_origin
     for window in bpy.context.window_manager.windows:
         area = _viewer_area(window)
         if area is not None:
             space = area.spaces.active
             image = _display_image()
             if space.image != image:
-                zoom = space.zoom[0]
+                zoom = space.zoom_percentage
                 region=next((r for r in area.regions if r.type=='WINDOW'),None)
-                frame=comparison.native_views.get(window.as_pointer())
-                ready=bool(preserve_origin and region and space.image and frame
-                           and frame[:3]==(space.image.as_pointer(),tuple(space.zoom),(region.width,region.height)))
-                anchor=frame[3] if ready else None
+                window_id = window.as_pointer()
+                frame = comparison.native_views.get(window_id)
+                anchor = None
+                if preserve_origin and region is not None and space.image is not None:
+                    dimensions = region.width, region.height
+                    if _pending_view_origin is not None and _pending_view_origin[:2] == (window_id, zoom):
+                        anchor = _pending_view_origin[2]
+                    elif frame and frame[:3] == (space.image.as_pointer(), zoom, dimensions):
+                        anchor = frame[3]
+                _pending_view_origin = None
                 _image_view_sequence+=1
                 sequence=_image_view_sequence
                 space.image = image
                 if image is not None and zoom > 0:
-                    _set_zoom(window, area, zoom)
+                    if preserve_origin:
+                        # Retain the current percentage across the image swap.
+                        space.zoom_percentage = zoom
+                    else:
+                        _set_zoom(window, area, zoom / 100)
                     if anchor is not None:
-                        pointer=image.as_pointer()
-                        def sync_origin(window=window,area=area,region=region,anchor=anchor,sequence=sequence,pointer=pointer):
+                        pointer = image.as_pointer()
+                        _pending_view_origin = (window_id, space.zoom_percentage, anchor)
+                        attempts = 0
+
+                        def sync_origin(window=window, area=area, region=region,
+                                        sequence=sequence, window_id=window_id,
+                                        pointer=pointer, frame=frame, anchor=anchor):
+                            global _pending_view_origin
+                            nonlocal attempts
+                            if sequence != _image_view_sequence:
+                                return None
                             try:
-                                if sequence!=_image_view_sequence or _viewer_area(window)!=area:
-                                    return None
-                                space=area.spaces.active
-                                if not space.image or space.image.as_pointer()!=pointer:
-                                    return None
-                                actual=region.view2d.view_to_region(0,0,clip=False)
-                                # Native pan takes image pixels, opposite to
-                                # screen motion. Recalculate after image layout.
-                                offset=tuple((a-b)/space.zoom[0] for a,b in zip(actual,anchor))
-                                if any(abs(v)>.1 for v in offset):
-                                    with bpy.context.temp_override(window=window,area=area,region=region):
-                                        bpy.ops.image.view_pan(offset=offset)
+                                if _viewer_area(window) == area:
+                                    space = area.spaces.active
+                                    if (space.image and space.image.as_pointer() == pointer
+                                            and _pending_view_origin is not None
+                                            and _pending_view_origin[:2] == (window_id, space.zoom_percentage)):
+                                        drawn = comparison.native_views.get(window_id)
+                                        if (drawn is not None and drawn is not frame
+                                                and drawn[:3] == (pointer, space.zoom_percentage, (region.width, region.height))):
+                                            offset = tuple((a-b)/(space.zoom_percentage/100) for a,b in zip(drawn[3],anchor))
+                                            if any(abs(value) > .1 for value in offset):
+                                                with bpy.context.temp_override(window=window,area=area,region=region):
+                                                    bpy.ops.image.view_pan(offset=offset)
+                                        elif attempts < 20:
+                                            attempts += 1
+                                            return .02
                             except (ReferenceError,RuntimeError):
                                 pass
+                            _pending_view_origin = None
                             return None
-                        bpy.app.timers.register(sync_origin,first_interval=.05)
+                        bpy.app.timers.register(sync_origin,first_interval=.02)
             area.tag_redraw()
 
 
@@ -1170,7 +1194,10 @@ class RENDERVIEWPRO_OT_toolbar(bpy.types.Operator):
         if self.action=='ZOOM':
             bpy.ops.wm.call_menu(name='RENDERVIEWPRO_MT_zoom')
         else:
-            bpy.ops.wm.call_panel(name='RENDERVIEWPRO_PT_render_settings' if self.action=='SETTINGS' else 'RENDERVIEWPRO_PT_image_info',keep_open=True)
+            bpy.ops.wm.call_panel(
+                name='RENDERVIEWPRO_PT_render_settings' if self.action=='SETTINGS' else 'RENDERVIEWPRO_PT_image_info',
+                keep_open=self.action=='INFO',
+            )
         return {'FINISHED'}
 
 
@@ -1306,7 +1333,8 @@ def _handle_viewer_home(context, window, area, event):
         return False
     regions = [r for r in area.regions if r.width > 1 and r.height > 1
                and r.x <= event.mouse_x < r.x+r.width and r.y <= event.mouse_y < r.y+r.height]
-    if not regions or any(r.type != 'WINDOW' for r in regions):
+    allowed_regions = {'WINDOW', 'HEADER'} if event.type == 'SPACE' else {'WINDOW'}
+    if not regions or any(r.type not in allowed_regions for r in regions):
         return False
     with context.temp_override(window=window,area=area,region=regions[0]):
         try:

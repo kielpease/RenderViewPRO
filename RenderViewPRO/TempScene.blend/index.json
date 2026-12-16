@@ -2,8 +2,8 @@
   "version": 1,
   "slots": [
     {
-      "id": "3b3f5e4b-b811-427a-abd7-0429864f701c",
-      "revision": "c4746814-5b0d-4f50-a06a-810432de0d4a",
+      "id": "08e85380-f1ba-4214-986c-959cd46d99be",
+      "revision": "df19282e-e614-43e9-b79a-e32f908e3572",
       "extension": ".exr",
       "metadata": {
         "Type": "Render · Combined capture",
@@ -15,15 +15,15 @@
         "Device": "GPU",
         "Samples": "512",
         "Enabled layers": "View Layer",
-        "Started": "2026-12-15T16:13:43-06:00",
+        "Started": "2026-12-16T14:18:54-06:00",
         "Color management": "sRGB / Filmic / Low Contrast",
         "Exposure / Gamma": "0.4 EV / 1.08",
         "Blender": "5.2.5 LTS",
-        "Duration": "3.48 s",
-        "Dimensions": "1920 × 1080",
+        "Duration": "2.16 s",
+        "Dimensions": "1280 × 720",
         "Precision": "Float",
         "Alpha": "PREMUL",
-        "Image ID": "c4746814-5b0d-4f50-a06a-810432de0d4a"
+        "Image ID": "df19282e-e614-43e9-b79a-e32f908e3572"
       },
       "note": "",
       "locked": false,
@@ -32,8 +32,8 @@
       "color_space": "Linear Rec.709"
     },
     {
-      "id": "28d16cfd-d5ae-4a83-b8d4-923d9514f765",
-      "revision": "47ea6dcb-32d3-45cc-8763-523e8e999ae7",
+      "id": "f362f590-782a-4aee-9ee8-b581bada3c2e",
+      "revision": "85134e31-3579-447c-9574-fe676ac011c5",
       "extension": ".exr",
       "metadata": {
         "Type": "Render · Combined capture",
@@ -45,82 +45,22 @@
         "Device": "GPU",
         "Samples": "512",
         "Enabled layers": "View Layer",
-        "Started": "2026-12-15T16:11:09-06:00",
+        "Started": "2026-12-16T14:04:23-06:00",
         "Color management": "sRGB / Filmic / Low Contrast",
         "Exposure / Gamma": "0.4 EV / 1.08",
         "Blender": "5.2.5 LTS",
-        "Duration": "3.48 s",
+        "Duration": "3.87 s",
         "Dimensions": "1920 × 1080",
         "Precision": "Float",
         "Alpha": "PREMUL",
-        "Image ID": "47ea6dcb-32d3-45cc-8763-523e8e999ae7"
+        "Image ID": "85134e31-3579-447c-9574-fe676ac011c5"
       },
       "note": "",
-      "locked": false,
-      "name": "Scene",
-      "view_as_render": true,
-      "color_space": "Linear Rec.709"
-    },
-    {
-      "id": "63f63009-d69f-49c9-a382-f78f6a164e72",
-      "revision": "41a81103-ee96-48c3-9d64-a48f849cf0df",
-      "extension": ".exr",
-      "metadata": {
-        "Type": "Render · Combined capture",
-        "Project": "D:\\Work\\BlenderFiles\\RenderViewPRO\\TempScene.blend",
-        "Scene": "Scene",
-        "Frame": "1",
-        "Camera": "Camera",
-        "Engine": "CYCLES",
-        "Device": "GPU",
-        "Samples": "512",
-        "Enabled layers": "View Layer",
-        "Started": "2026-12-15T15:24:32-06:00",
-        "Color management": "sRGB / Filmic / Low Contrast",
-        "Exposure / Gamma": "0.4 EV / 1.08",
-        "Blender": "5.2.5 LTS",
-        "Duration": "3.80 s",
-        "Dimensions": "1920 × 1080",
-        "Precision": "Float",
-        "Alpha": "PREMUL",
-        "Image ID": "41a81103-ee96-48c3-9d64-a48f849cf0df"
-      },
-      "note": "",
-      "locked": false,
-      "name": "Scene",
-      "view_as_render": true,
-      "color_space": "Linear Rec.709"
-    },
-    {
-      "id": "2d6500be-fe7b-45fd-a351-e1ec95764b32",
-      "revision": "d666fbf3-5bc2-40d1-81cc-7cb4d41b60f2",
-      "extension": ".exr",
-      "metadata": {
-        "Type": "Render · Combined capture",
-        "Project": "D:\\Work\\BlenderFiles\\RenderViewPRO\\TempScene.blend",
-        "Scene": "Scene",
-        "Frame": "1",
-        "Camera": "Camera",
-        "Engine": "CYCLES",
-        "Device": "GPU",
-        "Samples": "512",
-        "Enabled layers": "View Layer",
-        "Started": "2026-12-15T15:23:40-06:00",
-        "Color management": "sRGB / Filmic / Low Contrast",
-        "Exposure / Gamma": "0.4 EV / 1.08",
-        "Blender": "5.2.5 LTS",
-        "Duration": "3.41 s",
-        "Dimensions": "1920 × 1080",
-        "Precision": "Float",
-        "Alpha": "PREMUL",
-        "Image ID": "d666fbf3-5bc2-40d1-81cc-7cb4d41b60f2"
-      },
-      "note": "",
-      "locked": false,
+      "locked": true,
       "name": "Scene",
       "view_as_render": true,
       "color_space": "Linear Rec.709"
     }
   ],
-  "reference": "3b3f5e4b-b811-427a-abd7-0429864f701c"
+  "reference": "08e85380-f1ba-4214-986c-959cd46d99be"
 }

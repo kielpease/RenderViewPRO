@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.54
+
+- Double-click a slot thumbnail to set it as B. Right-click a kept slot for Preview Slot, Set as B, Slot Info, Lock, and Remove.
+
+## 0.0.53
+
+- Preserve the A/B pan origin when the drawable canvas changes size during an image switch.
+
+## 0.0.52
+
+- Route Space to A/B over the viewer toolbar as well as the canvas. Dismiss Render Settings when clicking outside so the viewer can receive shortcuts again.
+
+## 0.0.51
+
+- Preserve the zoom percentage across A/B switches and restore the shared pan origin after the destination image draws. Carry the origin through repeated switches before redraw.
+
 ## 0.0.50
 
 - Route middle-mouse drags over the detached canvas to Blender's image pan, including when the native pixel sampler is bound to the same button.

@@ -394,6 +394,7 @@ class RENDERVIEWPRO_OT_keep(bpy.types.Operator):
 class RENDERVIEWPRO_OT_slot_select(bpy.types.Operator):
     bl_idname = 'renderview_pro.slot_select'
     bl_label = 'View Kept Slot'
+    bl_description = 'Preview this kept image without changing A or B'
     identity: bpy.props.StringProperty()
 
     @classmethod

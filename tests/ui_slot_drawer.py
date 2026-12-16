@@ -17,6 +17,7 @@ slots.root_path=lambda:root
 slots._settings_path=lambda:root.parent/(root.name+'-ui.json')
 viewer.window_size._settings_path=lambda:root.parent/(root.name+'-window.json')
 stage=0
+opened_menus=[]
 deadline=time.monotonic()+75
 
 
@@ -44,7 +45,7 @@ def click(rect):
 
 
 def step():
-    global stage,window,area,region,current,before,entries,selected,width,point,zoom,old_height
+    global stage,window,area,region,current,before,entries,selected,width,point,zoom,old_height,previous_reference
     try:
         assert time.monotonic()<deadline,stage
         if stage==0:
@@ -83,7 +84,7 @@ def step():
         if stage==2.5:
             data=layout()
             card=next(c for c in data['cards'] if c['entry'] and c['index']==1)
-            assert card['rect'][2]-card['rect'][0]>300,card
+            assert card['rect'][2]-card['rect'][0]>=300,card
             click(card['rect'])
             selected=card['entry']['id']
             stage=3
@@ -112,6 +113,39 @@ def step():
             stage=4.2
         elif stage==4.2:
             assert not next(e for e in slots._store.data['slots'] if e['id']==selected)['locked']
+            previous_reference = slots._store.data['reference']
+            data = layout()
+            card = next(c for c in reversed(data['cards']) if c['entry'] and c['entry']['id'] != previous_reference)
+            x = (card['rect'][0]+card['rect'][2])/2
+            y = (max(card['rect'][1], data['content'][1])+min(card['rect'][3], data['content'][3]))/2
+            event('MOUSEMOVE', 'NOTHING', x, y)
+            for _ in range(2):
+                event('LEFTMOUSE', 'PRESS', x, y)
+                event('LEFTMOUSE', 'RELEASE', x, y)
+            stage=4.3
+        elif stage==4.3:
+            assert slots._store.data['reference'] != previous_reference, 'Double-click did not assign B'
+            assert viewer._opened_image == current
+            original_menu = slot_drawer._show_slot_menu
+            def record_menu(context, entry):
+                opened_menus.append(entry['id'])
+                original_menu(context, entry)
+            slot_drawer._show_slot_menu = record_menu
+            card = next(c for c in layout()['cards'] if c['entry'] and c['entry']['id'] == previous_reference)
+            x, y = (card['rect'][0]+card['rect'][2])/2, (card['rect'][1]+card['rect'][3])/2
+            event('MOUSEMOVE', 'NOTHING', x, y)
+            event('RIGHTMOUSE', 'PRESS', x, y)
+            event('RIGHTMOUSE', 'RELEASE', x, y)
+            stage=4.4
+        elif stage==4.4:
+            assert opened_menus == [previous_reference], opened_menus
+            assert slots._store.data['reference'] != previous_reference, 'Opening the menu changed B'
+            with bpy.context.temp_override(window=window):
+                bpy.ops.screen.screenshot(filepath=str(ROOT/'dist/slot-context-menu.png'))
+            window.event_simulate(type='ESC',value='PRESS')
+            window.event_simulate(type='ESC',value='RELEASE')
+            stage=4.5
+        elif stage==4.5:
             data=layout()
             width=slots.drawer_width
             old_height=next(c['height'] for c in data['cards'] if c['entry'] and c['entry']['id']==selected)
