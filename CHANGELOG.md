@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.58
+
+- Clear Frame Buffer resets A to transparent at the current render resolution. The region and reference B stay available, and the next region render fills only the selected rectangle.
+- A cleared buffer can accept a region render after the camera moves. Existing rendered pixels still require compatible camera, frame, and render settings.
+
+## 0.0.57
+
+- Use the Render Region toolbar button to switch between region and full-frame rendering. Turning it back on restores the last rectangle for the current file session.
+
+## 0.0.56
+
+- Drag inside a render region to move it, or drag an edge or corner to resize it. Escape during the drag restores the previous rectangle.
+
+## 0.0.55
+
+- Draw a region on A and use the viewer's Render button to merge a Combined RGBA patch. Pixels outside the rectangle and kept originals are preserved. Each merge records its bounds and base revision.
+- Clear Region removes the selection so the viewer's Render button returns to full renders.
+
 ## 0.0.54
 
 - Double-click a slot thumbnail to set it as B. Right-click a kept slot for Preview Slot, Set as B, Slot Info, Lock, and Remove.

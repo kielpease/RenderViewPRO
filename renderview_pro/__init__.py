@@ -18,6 +18,7 @@ from . import slots
 from . import image_refs
 from . import comparison
 from . import open_guard
+from . import region_render
 
 _viewer = None
 _session = render_session.session
@@ -121,10 +122,12 @@ def _replace_opened_image(image=None):
 
 def _display_image():
     _discard_removed_images()
+    if _session.region_job is not None:
+        return _session.image
     if _session.status != 'Rendering' and slots.selected_image() is not None:
         return slots.selected_image()
     if _current_cleared and _session.status != 'Rendering':
-        return None
+        return _session.image
     if _opened_image is not None and _session.status != 'Rendering':
         return _opened_image
     if _session.status in {"Cancelled", "Render failed", "Capture failed"} and _session.image:
@@ -409,6 +412,7 @@ def _before_file_load(_filepath):
     _opened_image = None
     _current_cleared = False
     render_session.session.clear()
+    region_render.clear()
     pixel_inspector.clear()
 
 
@@ -593,13 +597,28 @@ class RENDERVIEWPRO_OT_render(bpy.types.Operator):
                 bpy.app.timers.unregister(_finish_render)
             _finish_render()
 
+        job = None
+        in_viewer = _viewer_area(window) is not None
+        if in_viewer:
+            region_render.stop_editing()
+        if in_viewer and region_render.enabled and region_render.rectangle is not None:
+            try:
+                base = None if _opened_image is not None else _session.image
+                job = region_render.RegionJob(scene, base, _session.base_signature, region_render.rectangle,
+                                              cleared=_current_cleared)
+            except ValueError as error:
+                self.report({'ERROR'}, str(error))
+                return {'CANCELLED'}
+            comparison.disable()
         view = context.preferences.view
         display_type = view.render_display_type
         slots.current()
-        _session.start(scene)
+        _session.start(scene, job)
         _refresh_viewer()
         # Blender selects its render display during invocation.
         try:
+            if job is not None:
+                job.apply()
             view.render_display_type = 'NONE'
             with context.temp_override(window=window, area=None, region=None):
                 result = bpy.ops.render.render('INVOKE_DEFAULT')
@@ -614,6 +633,30 @@ class RENDERVIEWPRO_OT_render(bpy.types.Operator):
             return {'CANCELLED'}
         bpy.app.timers.register(_finish_render, first_interval=0.1)
         return {'FINISHED'}
+
+
+class RENDERVIEWPRO_OT_region(bpy.types.Operator):
+    bl_idname = "renderview_pro.region"
+    bl_label = "Render Region"
+    bl_description = "Toggle region rendering. Drag outside the outline to draw a new region"
+
+    @classmethod
+    def poll(cls, context):
+        return _in_viewer(context) and not bpy.app.is_job_running('RENDER')
+
+    def execute(self, context):
+        region_render.toggle_selection()
+        if region_render.enabled:
+            comparison.disable()
+            slots.current()
+        _refresh_viewer()
+        return {'FINISHED'}
+
+
+def _draw_region():
+    context = bpy.context
+    if _in_viewer(context) and slots.selected_image() is None and not comparison.enabled():
+        region_render.draw(context.region)
 
 
 class RENDERVIEWPRO_OT_fit(bpy.types.Operator):
@@ -820,8 +863,8 @@ class RENDERVIEWPRO_OT_open_image(bpy.types.Operator, ImportHelper):
 
 class RENDERVIEWPRO_OT_clear_current(bpy.types.Operator):
     bl_idname = 'renderview_pro.clear_current'
-    bl_label = 'Clear Current Image'
-    bl_description = 'Clear A and retain kept slots and reference B (Ctrl+Shift+Delete)'
+    bl_label = 'Clear Frame Buffer'
+    bl_description = 'Clear A to transparency and retain the region and reference B (Ctrl+Shift+Delete)'
     approved: bpy.props.BoolProperty(options={'HIDDEN','SKIP_SAVE'})
     expected: bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
 
@@ -840,6 +883,7 @@ class RENDERVIEWPRO_OT_clear_current(bpy.types.Operator):
                 return bpy.ops.renderview_pro.open_guard('INVOKE_DEFAULT',clear_after=True)
             # Flush any edited slot note before changing the current image.
             slots.current()
+            _session.clear_frame(context.scene)
         except (OSError,RuntimeError,ValueError) as failure:
             self.report({'ERROR'}, f'Could not clear current image: {failure}')
             return {'CANCELLED'}
@@ -847,7 +891,6 @@ class RENDERVIEWPRO_OT_clear_current(bpy.types.Operator):
         comparison.clear()
         pixel_inspector.clear()
         _current_cleared = True
-        _session.clear()
         _replace_opened_image()
         return {'FINISHED'}
 
@@ -1215,6 +1258,8 @@ def _draw_header(self, context):
         row.template_running_jobs()
     else:
         row.operator("renderview_pro.render", text="", icon='PLAY')
+    row.operator('renderview_pro.region', text='', icon='BORDERMOVE',
+                 depress=region_render.enabled)
     self.layout.separator(factor=0.5)
     row = self.layout.row(align=True)
     row.operator("renderview_pro.open_image", text="", icon='FILE_FOLDER')
@@ -1292,11 +1337,13 @@ _CLASSES = (
     RENDERVIEWPRO_OT_fit, RENDERVIEWPRO_OT_actual_size, RENDERVIEWPRO_MT_settings,
     RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom, RENDERVIEWPRO_OT_channel, RENDERVIEWPRO_OT_open_image,
     RENDERVIEWPRO_OT_clear_current,
+    RENDERVIEWPRO_OT_region,
     RENDERVIEWPRO_MT_open,RENDERVIEWPRO_OT_save_image, RENDERVIEWPRO_PT_save_format, RENDERVIEWPRO_OT_confirm_overwrite,
     RENDERVIEWPRO_OT_copy_image, RENDERVIEWPRO_MT_save,
     RENDERVIEWPRO_PT_probe, RENDERVIEWPRO_PT_render_settings, RENDERVIEWPRO_PT_image_info,RENDERVIEWPRO_OT_toolbar,
 )
 _keymap_items = []
+_region_draw_handle = None
 _handlers = (
     (bpy.app.handlers.undo_pre, _before_undo),
     (bpy.app.handlers.undo_post, _after_undo),
@@ -1367,16 +1414,32 @@ def _handle_viewer_event(context,window,area,event):
                  and r.x<=event.mouse_x<r.x+r.width and r.y<=event.mouse_y<r.y+r.height]
         if regions and all(r.type in {'WINDOW','HEADER'} for r in regions):
             return True
+    editing_region = (
+        not bpy.app.is_job_running('RENDER') and slots.selected_image() is None
+        and not comparison.enabled() and getattr(context, 'region_popup', None) is None
+    )
+    if not editing_region and (region_render.armed or region_render.drag_start is not None):
+        region_render.stop_editing()
+        area.tag_redraw()
+    if editing_region and region_render.drag_start is not None:
+        source = _current_source()
+        if region_render.handle_event(area, event, tuple(source.size) if source is not None else None):
+            return True
     action=slots.handle_event(context,window,area,event)
     if action:
         return action
+    if (editing_region and region_render.enabled and region_render.drag_start is None
+            and event.type == 'LEFTMOUSE' and event.value == 'PRESS'):
+        source = _current_source()
+        if region_render.handle_event(area, event, tuple(source.size) if source is not None else None):
+            return True
     if comparison.handle_event(context,window,area,event):
         return True
     return _handle_viewer_home(context,window,area,event)
 
 
 def register():
-    global _native_enabled, _check_restored_windows, _toolbar_icons
+    global _native_enabled, _check_restored_windows, _toolbar_icons, _region_draw_handle
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
     background.register(_in_viewer)
@@ -1386,6 +1449,7 @@ def register():
     slots.register(_in_viewer, _current_source, _refresh_viewer, _preferences)
     if bpy.app.background:
         return
+    _region_draw_handle = bpy.types.SpaceImageEditor.draw_handler_add(_draw_region, (), 'WINDOW', 'POST_PIXEL')
     for handlers, callback in _handlers:
         handlers.append(callback)
     preferences = _preferences(bpy.context)
@@ -1435,7 +1499,11 @@ def register():
 
 def unregister():
     global _viewer, _native_render_scene, _opened_image, _toolbar_icons
-    global _current_cleared
+    global _current_cleared, _region_draw_handle
+    region_render.clear()
+    if _region_draw_handle is not None:
+        bpy.types.SpaceImageEditor.draw_handler_remove(_region_draw_handle, 'WINDOW')
+        _region_draw_handle = None
     comparison.unregister()
     open_guard.unregister()
     slots.unregister()

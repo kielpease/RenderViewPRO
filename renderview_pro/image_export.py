@@ -24,7 +24,7 @@ def export_path(filepath, file_format):
 @contextmanager
 def image_format(scene, suffix):
     settings = scene.render.image_settings
-    keys = ('media_type', 'file_format', 'color_mode', 'color_depth', 'use_exr_interleave')
+    keys = ('media_type', 'file_format', 'color_mode', 'color_depth', 'use_exr_interleave', 'exr_codec')
     previous = [getattr(settings, key) for key in keys]
     try:
         settings.media_type = 'IMAGE'
@@ -32,6 +32,8 @@ def image_format(scene, suffix):
         settings.color_mode = 'RGBA'
         settings.color_depth = '8' if suffix == '.png' else '32'
         settings.use_exr_interleave = False
+        if suffix == '.exr':
+            settings.exr_codec = 'ZIP'
         yield
     finally:
         for key, value in zip(keys, previous):

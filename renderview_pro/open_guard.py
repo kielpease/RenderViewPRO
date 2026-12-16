@@ -16,7 +16,8 @@ def needed():
     from . import slots
     value=revision()
     image=_source() if _source else None
-    return bool(value and _saved.get(value)!=image.get(image_info.NOTE,'') and not slots.kept())
+    return bool(value and image[image_info.INFO].get('Type') != 'Cleared frame buffer'
+                and _saved.get(value)!=image.get(image_info.NOTE,'') and not slots.kept())
 
 
 def saved(image):

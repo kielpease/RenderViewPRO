@@ -108,8 +108,11 @@ User approved 0.0.47 for stable on December 15, 2026. The stable directory now c
 Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compare slot 4 vs latest, restart and restore, test full/locked slots and simulated write failure.
 
 ## M4 — Region and engine capabilities
+- 0.0.55 starts M4 with draw and clear selection, Combined RGBA patch merging, and base revision metadata. Single view and one enabled view layer in Cycles or EEVEE, with compositor and sequencer output excluded.
+- 0.0.56 adds dragging inside the region to move it and dragging edges or corners to resize it. Esc during a drag restores the previous rectangle. Transparent buffer clearing and pass support remain open.
+- 0.0.57 makes Render Region a toggle. It remembers the rectangle through full-frame renders in the current file session. Dragging outside the outline draws a replacement.
 - [ ] Region draw/move/resize, clear region separate from clear buffer; preserve outside pixels by default; merge patch into owned full-frame buffer with correct coordinates, resolution, alpha and color. Validate crop and border rounding. Never modify kept images.
-- [ ] Clear Frame Buffer eraser clears only current to transparent, leaves region and B intact; prompt Keep/Save/Discard/Cancel if needed. No-region full render remains normal.
+- [x] 0.0.58 Clear Frame Buffer clears A to transparent and keeps the region and B. Keep/Save/Discard/Cancel protects unsaved A. A full render can still replace the cleared buffer.
 - [ ] Cancel/failure preserves previous committed buffer; partial preview only if clearly marked. Incompatible camera/frame/resolution/pass context: warn or require deliberate reset; metadata records base and patch render provenance. Tests compare outside-region pixels exactly.
 - [ ] Render pass dropdown lists actual available passes/layers, not hard-coded options; raw vs display color treatment. Preserve/merge compatible passes only; indicate missing or stale pass data.
 - [ ] Follow Mouse only if genuine engine support proven; otherwise disable and document. Region rerender, hide outline, crop/export region and clipboard region as later enhancements.
