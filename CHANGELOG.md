@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.0.69
+
+- Fit the image on two quick canvas clicks even when Blender delivers separate presses.
+- Hold the right mouse button over the image to show the pixel readout temporarily. Release it to dismiss the temporary readout.
+
+## 0.0.68
+
+- Double-click the viewer canvas to fit and center the image. Increase the toolbar button size.
+
+## 0.0.67
+
+- Open Render Settings and Render Info in the viewer's sidebar below the toolbar. Each panel has a Close button, and clicking its toolbar icon again also closes it.
+
+## 0.0.66
+
+- Give toolbar buttons and section gaps more space. Show the render pass picker as a framed dropdown with a chevron beside the channel controls.
+
+## 0.0.65
+
+- Group the viewer toolbar into Render, Image, Slots and Compare, Channels and Pass, View, and Utilities. Keep the native eyedropper for Pixel Inspector.
+- Show camera, frame, render status, time, and available memory figures in the Windows title bar. Keep status in the toolbar when a native title cannot be set.
+
+## 0.0.64
+
+- Region rendering asks for confirmation when the frame or camera changes. Render Anyway patches the rectangle and records the override in Render Info. Cancel keeps the current image.
+
 ## 0.0.63
 
 - Keep RenderView PRO in its own temporary render window while Blender Toolbar expands or restores a viewport workspace. Restore the viewer editor when the workspace it opened in is removed.

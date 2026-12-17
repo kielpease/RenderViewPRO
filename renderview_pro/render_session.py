@@ -25,6 +25,7 @@ class RenderSession:
         self.pending_info = None
         self.pending_signature = None
         self.base_signature = None
+        self.last_signature = None
         self.region_job = None
         self.pending_passes = None
         self.passes = None
@@ -34,7 +35,6 @@ class RenderSession:
         self.restore_camera = None
         self.memory = ''
         self.peak_memory = ''
-        self.title_info = ''
 
     def start(self, scene, region_job=None, restore_camera=None):
         self.result_valid = False
@@ -135,6 +135,8 @@ class RenderSession:
                 **(self.pending_info or {'Type': 'Render · settings unavailable'}),
                 **region_info,
                 'Duration': f'{self.elapsed:.2f} s',
+                **({'Memory': self.memory} if self.memory else {}),
+                **({'Peak memory': self.peak_memory} if self.peak_memory else {}),
             })
         except Exception:
             if image is not None:
@@ -144,6 +146,7 @@ class RenderSession:
 
         image.name = "RenderView PRO Last Completed"
         image.use_view_as_render = True
+        base_signature = self.base_signature if self.region_job and self.base_signature else self.pending_signature
         self.release_image()
         self.passes, self.pending_passes = self.pending_passes, None
         self.pass_status = (self.pending_pass_status or
@@ -151,15 +154,9 @@ class RenderSession:
                              else 'Blender produced no additional pass buffers'))
         self.image = image
         self.directory = directory
-        fields = image[image_info.INFO]
-        self.title_info = ' | '.join(filter(None, (
-            f"Frame: {fields.get('Frame', '—')}",
-            f'Time: {self.elapsed:.2f} s',
-            f'Mem: {self.memory}' if self.memory else '',
-            f'Peak: {self.peak_memory}' if self.peak_memory else '',
-        )))
         self.result_valid = self.region_job is None
-        self.base_signature = self.pending_signature
+        self.base_signature = base_signature
+        self.last_signature = self.pending_signature
         self.render_slot = bpy.data.images['Render Result'].render_slots.active_index
 
     def release_image(self):
@@ -169,6 +166,7 @@ class RenderSession:
         self.pass_status = ''
         self.result_valid = False
         self.base_signature = None
+        self.last_signature = None
         self.render_slot = None
         if self.image is not None:
             image_refs.remove(self.image)
@@ -219,7 +217,7 @@ class RenderSession:
         self.elapsed = None
         self.pending_info = None
         self.pending_signature = None
-        self.title_info = self.memory = self.peak_memory = ''
+        self.memory = self.peak_memory = ''
 
     def restore_region(self):
         if self.region_job is not None:

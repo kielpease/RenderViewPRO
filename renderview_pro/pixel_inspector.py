@@ -1,5 +1,6 @@
 """Pass-through hover tracking and a viewer-only pixel readout."""
 from math import floor
+from time import monotonic
 
 import blf
 import bpy
@@ -16,6 +17,36 @@ _home_action = None
 _handle = None
 _instances = {}
 _states = {}
+
+
+def readout_visible(context, window=None):
+    window = window or context.window
+    tracker = _instances.get(window.as_pointer(), {}) if window else {}
+    return context.window_manager.renderview_pro_inspector.show_readout or tracker.get('holding_readout', False)
+
+
+def canvas_double_click(context, window, area, event):
+    tracker = _instances.get(window.as_pointer())
+    if tracker is None or event.type != 'LEFTMOUSE':
+        return None
+    region = _canvas_region(area, event)
+    if region is None or any(getattr(event, key, False) for key in ('shift', 'ctrl', 'alt', 'oskey')):
+        tracker.pop('fit_click', None)
+        return None
+    if event.value == 'DOUBLE_CLICK':
+        tracker.pop('fit_click', None)
+        return region
+    now = monotonic()
+    point = event.mouse_x, event.mouse_y
+    if event.value != 'PRESS':
+        return None
+    previous = tracker.pop('fit_click', None)
+    interval = context.preferences.inputs.mouse_double_click_time / 1000
+    radius = 5 * context.preferences.system.ui_scale
+    if previous and now - previous[1] <= interval and max(abs(a-b) for a,b in zip(point, previous[0])) <= radius:
+        return region
+    tracker['fit_click'] = (point, now)
+    return None
 
 
 def _set_cursor(tracker, active, cursor=None):
@@ -38,8 +69,7 @@ def _sync_cursor(key):
     if tracker is None:
         return
     state = _states.get(key, {})
-    settings = bpy.context.window_manager.renderview_pro_inspector
-    active = settings.show_readout and tracker.get('pointer') is not None and not tracker.get('cursor_suspended', False) and 'raw' in state and not state.get('last', False)
+    active = readout_visible(bpy.context, tracker['window']) and tracker.get('pointer') is not None and not tracker.get('cursor_suspended', False) and 'raw' in state and not state.get('last', False)
     _set_cursor(tracker, active)
 
 
@@ -197,7 +227,8 @@ def update_sample(window, area, x, y):
     wx, wy = region.x+x, region.y+y
     covered = any(r.type in {'UI', 'TOOLS', 'ASSET_SHELF'} and r.width > 1 and r.height > 1
         and r.x <= wx < r.x+r.width and r.y <= wy < r.y+r.height for r in area.regions)
-    bottom = footer_height(bpy.context, area) if bpy.context.window_manager.renderview_pro_inspector.show_readout else 0
+    held = _instances.get(key, {}).get('holding_readout', False)
+    bottom = footer_height(bpy.context, area) if readout_visible(bpy.context, window) and not held else 0
     position = pixel_position(region, x, y, *image.size) if not covered and 0 <= x < region.width and bottom <= y < region.height else None
     from . import comparison
     side=comparison_side()
@@ -284,7 +315,16 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
             if area is None:
                 self.stop()
                 return {'CANCELLED'}
+            if tracker.get('holding_readout') and (event.type == 'WINDEACTIVATE'
+                    or (event.type == 'RIGHTMOUSE' and event.value == 'RELEASE')):
+                tracker['holding_readout'] = False
+                _sync_cursor(self.key)
+                area.tag_redraw()
+                if event.type == 'RIGHTMOUSE':
+                    return {'RUNNING_MODAL'}
             if getattr(context,'region_popup',None) is not None or (context.region is not None and context.region.type=='TEMPORARY'):
+                tracker['holding_readout'] = False
+                tracker.pop('fit_click', None)
                 tracker['pointer']=None
                 tracker['cursor_suspended']=True
                 _set_cursor(tracker,False)
@@ -295,9 +335,21 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
                 tracker['cursor_suspended']=True
                 _set_cursor(tracker,False,'MOVE_X' if action=='RESIZE' else None)
                 return {'RUNNING_MODAL'}
+            if (event.type == 'RIGHTMOUSE' and event.value in {'PRESS', 'DOUBLE_CLICK'}
+                    and not any(getattr(event, key) for key in ('shift', 'ctrl', 'alt', 'oskey'))):
+                region = _canvas_region(area, event)
+                if region is not None and area.spaces.active.image is not None:
+                    tracker['holding_readout'] = True
+                    tracker['pointer'] = (event.mouse_x, event.mouse_y)
+                    tracker['cursor_suspended'] = False
+                    update_sample(self.window, area, event.mouse_x-region.x, event.mouse_y-region.y)
+                    _sync_cursor(self.key)
+                    area.tag_redraw()
+                    return {'RUNNING_MODAL'}
             if tracker.get('cursor_shape')=='MOVE_X':
                 _set_cursor(tracker,False)
             if event.type == 'WINDEACTIVATE':
+                tracker.pop('fit_click', None)
                 tracker['pointer'] = None
                 _set_cursor(tracker, False)
                 if self.key in _states:
@@ -305,11 +357,16 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
                 area.tag_redraw()
             elif event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
                 tracker['pointer'] = (event.mouse_x, event.mouse_y)
+                click = tracker.get('fit_click')
+                if click and max(abs(a-b) for a,b in zip(tracker['pointer'], click[0])) > 5 * context.preferences.system.ui_scale:
+                    tracker.pop('fit_click', None)
                 tracker['cursor_suspended'] = False
             elif event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE'} and event.value == 'PRESS':
                 # Yield the cursor before Blender starts sampling, panning or
                 # editing a control; resume on the next ordinary pointer move.
                 tracker['cursor_suspended'] = True
+                if event.type != 'LEFTMOUSE':
+                    tracker.pop('fit_click', None)
                 _set_cursor(tracker, False)
                 if event.type == 'MIDDLEMOUSE' and not any(
                     getattr(event, modifier, False) for modifier in ('ctrl', 'alt', 'oskey')
@@ -322,7 +379,7 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
                         return {'RUNNING_MODAL'}
                 if _native_sample_click(context, area, event):
                     return {'RUNNING_MODAL'}
-            if not context.window_manager.renderview_pro_inspector.show_readout and not area.spaces.active.show_region_ui:
+            if not readout_visible(context, self.window) and not area.spaces.active.show_region_ui:
                 return {'PASS_THROUGH'}
             if tracker['pointer'] is not None and event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', 'TIMER'}:
                 region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -393,7 +450,7 @@ def draw():
     context = bpy.context
     if not _enabled or _area_for_window(context.window) != context.area:
         return
-    if not context.window_manager.renderview_pro_inspector.show_readout:
+    if not readout_visible(context):
         return
     region = context.region
     scale = max(1, context.preferences.system.ui_scale)
@@ -475,6 +532,8 @@ def start(window, area):
 
 def clear():
     for tracker in _instances.values():
+        tracker['holding_readout'] = False
+        tracker.pop('fit_click', None)
         _set_cursor(tracker, False)
     _states.clear()
 

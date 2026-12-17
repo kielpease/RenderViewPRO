@@ -2,6 +2,72 @@
   "version": 1,
   "slots": [
     {
+      "id": "dd96dcf4-e458-4722-af0f-21bc3516f144",
+      "revision": "5507f27e-a91e-4c01-9252-3af110bd3c4c",
+      "extension": ".exr",
+      "metadata": {
+        "Type": "Render · Combined capture",
+        "Project": "D:\\Work\\BlenderFiles\\RenderViewPRO\\tests\\TempScene01.blend",
+        "Scene": "Scene",
+        "Frame": "1",
+        "Camera": "Camera2",
+        "Engine": "CYCLES",
+        "Device": "GPU",
+        "Samples": "256",
+        "Enabled layers": "View Layer",
+        "Started": "2026-12-16T21:44:10-06:00",
+        "Color management": "sRGB / Filmic / Low Contrast",
+        "Exposure / Gamma": "0.4 EV / 1.08",
+        "Blender": "5.2.5 LTS",
+        "View layer": "View Layer",
+        "Pass": "Combined",
+        "Duration": "2.17 s",
+        "Memory": "1M",
+        "Dimensions": "1280 × 720",
+        "Precision": "Float",
+        "Alpha": "PREMUL",
+        "Image ID": "5507f27e-a91e-4c01-9252-3af110bd3c4c"
+      },
+      "note": "",
+      "locked": false,
+      "name": "Scene",
+      "view_as_render": true,
+      "color_space": "Linear Rec.709"
+    },
+    {
+      "id": "9778cbfd-a898-4e49-8a10-9de79fb465a7",
+      "revision": "52219a32-9f2a-4e96-b9b2-32c759d99378",
+      "extension": ".exr",
+      "metadata": {
+        "Type": "Render · Combined capture",
+        "Project": "D:\\Work\\BlenderFiles\\RenderViewPRO\\tests\\TempScene01.blend",
+        "Scene": "Scene",
+        "Frame": "1",
+        "Camera": "Camera2",
+        "Engine": "CYCLES",
+        "Device": "GPU",
+        "Samples": "256",
+        "Enabled layers": "View Layer",
+        "Started": "2026-12-16T21:29:03-06:00",
+        "Color management": "sRGB / Filmic / Low Contrast",
+        "Exposure / Gamma": "0.4 EV / 1.08",
+        "Blender": "5.2.5 LTS",
+        "View layer": "View Layer",
+        "Pass": "Combined",
+        "Duration": "2.49 s",
+        "Memory": "1M",
+        "Dimensions": "1280 × 720",
+        "Precision": "Float",
+        "Alpha": "PREMUL",
+        "Image ID": "52219a32-9f2a-4e96-b9b2-32c759d99378"
+      },
+      "note": "",
+      "locked": false,
+      "name": "Scene",
+      "view_as_render": true,
+      "color_space": "Linear Rec.709"
+    },
+    {
       "id": "a2bd6eff-09d9-4e83-9a43-6f85a0ce5c9a",
       "revision": "7b4e9b6b-fe44-4f73-9c5a-8a39236dfc24",
       "extension": ".exr",
@@ -64,5 +130,5 @@
       "color_space": "Linear Rec.709"
     }
   ],
-  "reference": "81f48a42-2914-4e9f-ae52-871cccffa29b"
+  "reference": "dd96dcf4-e458-4722-af0f-21bc3516f144"
 }

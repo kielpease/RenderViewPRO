@@ -1,5 +1,5 @@
 # RenderView PRO — Project Agenda
-Planning baseline • December 10, 2026 • M4 core accepted • M5 next
+Planning baseline • December 10, 2026 • M4 core accepted • Live EEVEE Preview before M5
 Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
 ## Mission
@@ -120,9 +120,11 @@ Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compar
   - 0.0.61 refreshes pass settings from memory and captures tracked native still renders. The user confirmed region rendering with passes.
 - 0.0.62 shares the Blender Render Controls camera lock and moves available completed-render stats to the Windows title. Native side arrows remain a UI limitation.
 - 0.0.63 isolates the viewer from Blender Toolbar Viewport Focus. The user confirmed the fix. The Toolbar project has the temporary-window handoff for Render Settings, Rename Objects and Toolbar Preferences. Render Controls also has the Open RenderView PRO button handoff. Those panel changes remain in the Toolbar projects.
+- 0.0.64 prompts before a region render that mixes camera or frame content. Render Anyway applies the patch and records the override. Incompatible resolution and other render settings still block the patch.
 - Region rerender, hide outline, crop/export region and clipboard region remain later enhancements.
 - Follow Mouse is deferred to M8 consideration and is outside the M4 exit criteria.
 - Kept slots currently store Combined. Persistent pass storage and capture with custom compositor graphs are follow-up work outside the M4 exit criteria.
+- [ ] Before M5 Levels, prototype and verify an optional Live EEVEE Preview in RenderView PRO. Use Blender's rendered camera viewport to update after lighting, material, and object changes. Verify the render-camera lock, switching back to the image viewer, preserving A/B and slots, and compatibility with Toolbar Viewport Focus.
 Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
 
 ## M5 — Levels inspection

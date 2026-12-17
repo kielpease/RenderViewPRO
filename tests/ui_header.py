@@ -63,6 +63,8 @@ def start():
         assert actions.index('renderview_pro.open_image') < actions.index('renderview_pro.toolbar')
         assert actions.index('renderview_pro.toolbar') < actions.index('renderview_pro.copy_image')
         assert actions.index('renderview_pro.copy_image') < actions.index('renderview_pro.channel')
+        assert actions.index('renderview_pro.channel') < actions.index('renderview_pro.fit')
+        assert any(name == 'prop' and kw.get('icon') == 'EYEDROPPER' for name, _, kw in calls)
         assert actions.count('renderview_pro.toolbar')==4
         assert any(args and args[0] == 'renderview_pro.toolbar' and kw.get('icon') == 'TRIA_DOWN'
                    for _, args, kw in calls)
@@ -79,6 +81,12 @@ def start():
         assert sentinel in bpy.types.IMAGE_HT_header.draw._draw_funcs
         assert late_sentinel in bpy.types.IMAGE_HT_header.draw._draw_funcs
         area.tag_redraw()
+        scene = window.scene
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = 1
+        scene.render.resolution_percentage = 4
+        with bpy.context.temp_override(window=window, area=area):
+            assert bpy.ops.renderview_pro.render() == {'FINISHED'}
         bpy.app.timers.register(finish, first_interval=1)
     except Exception:
         fail()
@@ -86,6 +94,20 @@ def start():
 
 def finish():
     try:
+        if viewer._session.scene is not None:
+            return .1
+        assert viewer._session.status == 'Complete'
+        calls = draw_calls(window, area)
+        actions = [args[0] for name, args, _ in calls if name in {'operator', 'menu'}]
+        pass_index = next(index for index, (name, _, kw) in enumerate(calls)
+                          if name == 'popover' and kw.get('panel') == 'RENDERVIEWPRO_PT_render_passes')
+        assert any(name == 'operator' and args[0] == 'renderview_pro.channel' for name, args, _ in calls[:pass_index])
+        assert any(name == 'operator' and args[0] == 'renderview_pro.fit' for name, args, _ in calls[pass_index:])
+        if viewer._viewer_size.handle is not None:
+            viewer._remember_view(bpy.context)
+            title = viewer.window_size._title(viewer._viewer_size.handle)
+            assert 'Camera: Camera | Frame: 1 | Complete | Time:' in title, title
+            assert not any(name == 'label' and 'Complete' in kw.get('text', '') for name, _, kw in calls)
         with bpy.context.temp_override(window=window):
             bpy.ops.screen.screenshot(filepath=str(ROOT / 'dist' / 'viewer-header.png'))
         viewer.unregister()
@@ -101,7 +123,7 @@ def finish():
         viewer.unregister()
         assert callbacks == initial
         (ROOT / 'dist' / 'ui-header.log').write_text(
-            f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; viewer toolbar only; normal editor unchanged; existing/late third-party hooks retained; native header restored; repeat enable/disable\n', encoding='utf-8')
+            f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; Cycles; grouped controls and Windows title; normal editor unchanged; existing/late third-party hooks retained; native header restored; repeat enable/disable\n', encoding='utf-8')
         bpy.ops.wm.quit_blender()
     except Exception:
         fail()

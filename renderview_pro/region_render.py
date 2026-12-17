@@ -1,6 +1,8 @@
 ﻿"""Viewer region rectangle and a staged Combined RGBA render patch."""
 from array import array
+from hashlib import sha256
 from math import floor
+from typing import NamedTuple
 
 import bpy
 import gpu
@@ -14,6 +16,20 @@ armed = False
 drag_start = None
 drag_edges = None
 draft = None
+
+
+class RegionSignature(NamedTuple):
+    settings: tuple
+    camera: str
+    transform: tuple
+    lens: tuple
+    frame: tuple
+
+
+class ConfirmRegion(Exception):
+    def __init__(self, changes, token):
+        self.changes = changes
+        self.token = token
 
 
 def clear():
@@ -44,13 +60,30 @@ def signature(scene):
     )) if camera and camera.type == 'CAMERA' else ()
     settings = scene.render
     fields = image_info.render_info(scene)
-    return (
-        tuple(fields[key] for key in ('Project', 'Scene', 'Camera', 'Frame', 'Engine',
-                                     'Enabled layers', 'Color management', 'Exposure / Gamma')),
+    compatible = (
+        tuple(fields[key] for key in ('Project', 'Scene', 'Engine', 'Enabled layers',
+                                     'Color management', 'Exposure / Gamma')),
         settings.resolution_x, settings.resolution_y, settings.resolution_percentage,
-        settings.pixel_aspect_x, settings.pixel_aspect_y, transform, lens,
+        settings.pixel_aspect_x, settings.pixel_aspect_y,
         settings.film_transparent,
     )
+    return RegionSignature(compatible, fields['Camera'], transform, lens,
+                           (scene.frame_current, scene.frame_subframe))
+
+
+def describe_changes(previous, current):
+    changes = []
+    if previous.frame != current.frame:
+        old, new = (f'{frame + subframe:g}' for frame, subframe in (previous.frame, current.frame))
+        changes.append(f'Frame changed from {old} to {new}.')
+    if previous.camera != current.camera:
+        changes.append(f'Camera changed from {previous.camera} to {current.camera}.')
+    else:
+        if previous.transform != current.transform:
+            changes.append(f'Camera {current.camera} moved or changed orientation or scale.')
+        if previous.lens != current.lens:
+            changes.append(f'Camera {current.camera} lens or framing settings changed.')
+    return changes
 
 
 def screen_bounds(region, bounds):
@@ -161,7 +194,7 @@ class RegionJob:
     border_keys = ('use_border', 'use_crop_to_border', 'border_min_x', 'border_min_y',
                    'border_max_x', 'border_max_y')
 
-    def __init__(self, scene, base, base_signature, bounds, *, cleared=False):
+    def __init__(self, scene, base, base_signature, bounds, *, cleared=False, approval='', last_signature=None):
         render = scene.render
         if (scene.render.engine not in {'CYCLES', 'BLENDER_EEVEE'} or render.use_multiview
                 or (render.use_compositing and scene.compositing_node_group is not None)):
@@ -173,14 +206,27 @@ class RegionJob:
             raise ValueError('Disable the Video Sequencer render output before rendering a region')
         if base is None or not base.is_float or base.channels != 4:
             raise ValueError('Complete a full render before rendering a region')
-        if not cleared and signature(scene) != base_signature:
-            raise ValueError('Scene, camera, frame or render settings changed. Clear the region and render a new full image.')
         width, height = base.size
         if (width, height) != frame_size(scene):
             raise ValueError('Clear the frame buffer at the new resolution or render a new full image')
         x0, y0, x1, y1 = (floor(value * size) for value, size in zip(bounds, (width, height, width, height)))
         if x0 >= x1 or y0 >= y1:
             raise ValueError('Draw a region at least one pixel wide and tall')
+        self.changes = []
+        if not cleared:
+            current = signature(scene)
+            if base_signature is None or current.settings != base_signature.settings:
+                raise ValueError('The base or render settings are incompatible. Clear the frame buffer or render a new full image.')
+            self.changes = describe_changes(base_signature, current)
+            if not self.changes and last_signature is not None:
+                self.changes = describe_changes(last_signature, current)
+        if self.changes or approval:
+            revision = base.get(image_info.INFO, {}).get('Image ID', '')
+            token = sha256(repr((revision, current if not cleared else None, bounds, cleared)).encode()).hexdigest()
+            if approval and (approval != token or not self.changes):
+                raise ValueError('The render context changed after confirmation. Start the region render again.')
+            if not approval:
+                raise ConfirmRegion(self.changes, token)
         self.bounds = x0, y0, x1, y1
         self.scene = scene
         self.base = base
@@ -202,11 +248,14 @@ class RegionJob:
 
     def merge(self, patch, path):
         self.merge_buffers(self.base, patch, path)
-        return {
+        metadata = {
             'Type': 'Region render · Combined',
             'Base revision': self.base[image_info.INFO]['Image ID'],
             'Region (x0, y0, x1, y1)': ', '.join(map(str, self.bounds)),
         }
+        if self.changes:
+            metadata['Camera / frame override'] = ' '.join(self.changes)
+        return metadata
 
     def merge_buffers(self, base, patch, path):
         width, height = self.base.size
