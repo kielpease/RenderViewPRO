@@ -1,3 +1,11 @@
 __pycache__/
 *.pyc
 /dist/
+/RenderViewPRO/
+/tests/RenderViewPRO/
+*.blend[0-9]
+/render-copy.png
+/tests/render-copy.exr
+/tests/render1.exr
+/tests/testo2.exr
+/tests/testo3.png
