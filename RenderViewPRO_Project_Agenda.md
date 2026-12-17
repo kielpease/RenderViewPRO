@@ -1,5 +1,5 @@
 # RenderView PRO — Project Agenda
-Planning baseline • December 10, 2026 • All milestones pending
+Planning baseline • December 10, 2026 • M4 core accepted • Live EEVEE Preview before M5
 Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
 ## Mission
@@ -26,7 +26,7 @@ Initial prototype and evidence: [M0 feasibility and architecture decision](docs/
 - [ ] Confirm actual Blender version and supported Python APIs. Prototype detached window, focus-scoped keymaps, custom header/status/side panels, DPI scaling and cleanup.
 - [ ] Prototype Render menu: RenderView PRO > Open RenderView PRO, Use as Default Render Viewer, Viewer Settings. Test F12/F11 and standard menu paths, disabling restores native behavior; background rendering never opens UI. Avoid broad monkey patches.
 - [ ] Test live render result access, cancellation, full-resolution float/alpha capture, passes/view layers, native color management, border render output coordinates and crop behavior. Verify whether native result can be read safely during rendering.
-- [ ] Test clipboard, window reuse, monitor position, always-on-top and keyboard focus-loss behavior. Evaluate Follow Mouse engine support; never fake tile prioritization.
+- [ ] Test clipboard, window reuse, monitor position, always-on-top and keyboard focus-loss behavior.
 - [ ] Choose native Image Editor extension vs custom canvas based on prototypes. Record limitations and supported engine capabilities. If default viewer substitution is not supported robustly, propose native menu/keymap fallback before building.
 Exit: working proof of concept in actual Blender; architecture decision record and tested capability matrix. No feature promised solely on an assumed API.
 
@@ -95,20 +95,36 @@ User approved 0.0.47 for stable on December 15, 2026. The stable directory now c
 - [x] Current Render is independent of slots; initial eight slots in a vertical scrollable viewer overlay, framed aspect-preserving thumbnails, numbered 01–08, blue selected border, green B reference marker. Current Render is also fixed in the viewer toolbar; Home returns to current.
 - [ ] Slots and Frames toolbar buttons; both hidden on first launch, remember previous state and dimensions. Slots/S and visibility persistence are implemented in 0.0.40; 0.0.41 adds overlay width persistence. Frames remains pending. Do not imply a working timeline.
 - [x] Keep/K inserts the current original revision at slot 01 and shifts older entries; B becomes newest kept. Repeated Keep for the same revision is a no-op (button Kept/disabled). Keep reports success after original/thumbnail writes and atomic index commit. New captures/imports have new revision IDs; notes and display changes do not duplicate a revision. M4 region merges must create a new revision when implemented.
-- [ ] Slot selection previews without replacing current or changing B. Double-click or context menu sets B. Home returns to current. Space from unrelated slot returns to current; subsequent Space alternates current and reference (implemented in 0.0.42). A/B labels confined to comparison; A key remains Alpha, B key Blue.
+- [x] Slot selection previews without replacing current or changing B. Build 0.0.54 adds thumbnail double-click and right-click **Set as B**. Home returns to current. Space from unrelated slot returns to current; subsequent Space alternates current and reference (implemented in 0.0.42). A/B labels confined to comparison; A key remains Alpha, B key Blue. Slot drawer event tests passed on Blender 5.2.5 LTS (`5f2fd03c4701`) with PNG/EXR fixtures. The user confirmed the slot gestures work in 0.0.54.
 - [x] Wipe divider, vertical/horizontal modes, synchronized zoom/pan and full-image toggle implemented in 0.0.45 for SDR sRGB color images. Mismatched dimensions align at a common pixel scale with explicit clipping/empty-area notice. Missing B is harmless. HDR/data display uses native full-image A/B.
-- [ ] Open safeguards: Keep & Open, Save & Open, Discard/Open, Cancel and buffer preservation implemented in 0.0.45. Routine Render remains unprompted. Open into Slot/as B implemented in 0.0.47; clear-current protection remains pending.
+- [ ] Unequal-size A/B follow-up. Build 0.0.51 retains the viewport zoom and waits for the destination image layout before restoring its pan origin. Factory-startup PNG tests on Blender 5.2.5 LTS (`5f2fd03c4701`) verified wipe, full-image switching, and repeated unequal-size switches before redraw. User confirmation on the reported images is pending.
+- [x] Spacebar A/B shortcut follow-up. Build 0.0.52 supports Space over the toolbar and restores canvas shortcut access after dismissing Render Settings. The user confirmed Space works and approved this fix.
+- Build 0.0.52 verification on Blender 5.2.5 LTS (`5f2fd03c4701`). With differently sized PNG fixtures, Fit on either side set a shared zoom, and Space and wipe preserved that zoom and the lower-left pan origin. The separate Cycles render-to-wipe color check also passed.
+- Build 0.0.53 addresses a reproduced pan jump with 1280×720 A and 1920×1080 B when the drawable area changed by four pixels during the switch. A factory-startup PNG probe retained the same lower-left origin and measured 640×360 and 960×540 at 50% on Blender 5.2.5 LTS (`5f2fd03c4701`).
+- [x] Open safeguards: Keep & Open, Save & Open, Discard/Open, Cancel and buffer preservation implemented in 0.0.45. Routine Render remains unprompted. Open into Slot/as B implemented in 0.0.47. Build 0.0.48 adds Clear Current protection with Keep, Save, Discard and Cancel. Keep & Clear uses a free slot and preserves B. Factory-startup PNG/EXR checks passed on Blender 5.2.5 LTS (`5f2fd03c4701`).
 - [ ] Slots: rename, notes, info, export, lock, delete, assign B; optional reorder later. Full buffer asks before eviction by default; alternate rolling/unlimited preference, locked slots protected. Undo removal desirable.
 - [ ] Storage: default //RenderViewPRO/<blend_filename>/; global directory, project-specific override or temporary mode. Isolate same-name projects and scenes; unsaved file uses temporary storage with migration on save; portable relocation and missing paths handled gracefully.
 - [ ] EXR default, multilayer EXR where proven, PNG/TIFF alternatives; thumbnails plus versioned JSON manifest. Stable UUID filenames, slot order stored in index; atomic writes and recovery; do not rename large images when slots shift. Archive only kept renders by default; optional auto-archive.
 Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compare slot 4 vs latest, restart and restore, test full/locked slots and simulated write failure.
 
 ## M4 — Region and engine capabilities
-- [ ] Region draw/move/resize, clear region separate from clear buffer; preserve outside pixels by default; merge patch into owned full-frame buffer with correct coordinates, resolution, alpha and color. Validate crop and border rounding. Never modify kept images.
-- [ ] Clear Frame Buffer eraser clears only current to transparent, leaves region and B intact; prompt Keep/Save/Discard/Cancel if needed. No-region full render remains normal.
-- [ ] Cancel/failure preserves previous committed buffer; partial preview only if clearly marked. Incompatible camera/frame/resolution/pass context: warn or require deliberate reset; metadata records base and patch render provenance. Tests compare outside-region pixels exactly.
-- [ ] Render pass dropdown lists actual available passes/layers, not hard-coded options; raw vs display color treatment. Preserve/merge compatible passes only; indicate missing or stale pass data.
-- [ ] Follow Mouse only if genuine engine support proven; otherwise disable and document. Region rerender, hide outline, crop/export region and clipboard region as later enhancements.
+- 0.0.55 starts M4 with draw and clear selection, Combined RGBA patch merging, and base revision metadata. Single view and one enabled view layer in Cycles or EEVEE, with compositor and sequencer output excluded.
+- 0.0.56 adds dragging inside the region to move it and dragging edges or corners to resize it. Esc during a drag restores the previous rectangle. Transparent buffer clearing and pass support remain open.
+- 0.0.57 makes Render Region a toggle. It remembers the rectangle through full-frame renders in the current file session. Dragging outside the outline draws a replacement.
+- [x] Draw, move, resize and toggle the region independently of Clear Frame Buffer. Merge into the owned full-frame buffer and preserve outside pixels and kept images. Verified crop coordinates, rounding, float RGBA and alpha in Cycles and EEVEE.
+- [x] 0.0.58 Clear Frame Buffer clears A to transparent and keeps the region and B. Keep/Save/Discard/Cancel protects unsaved A. A full render can still replace the cleared buffer.
+- [x] Cancel/failure preserves the previous committed buffer. Warn on incompatible camera, frame or resolution. Record base revision and patch bounds. Tests compare outside-region pixels exactly.
+- [x] List captured passes by view layer. Keep raw values distinct from the display preview, merge compatible pass regions, and flag stale passes.
+  - 0.0.59 lists verified full-frame EXR captures by view layer for Cycles and EEVEE, including raw Depth and a grayscale preview.
+  - 0.0.60 merges compatible pass regions and labels incompatible or missing captures Stale. Capture with custom compositor graphs remains open.
+  - 0.0.61 refreshes pass settings from memory and captures tracked native still renders. The user confirmed region rendering with passes.
+- 0.0.62 shares the Blender Render Controls camera lock and moves available completed-render stats to the Windows title. Native side arrows remain a UI limitation.
+- 0.0.63 isolates the viewer from Blender Toolbar Viewport Focus. The user confirmed the fix. The Toolbar project has the temporary-window handoff for Render Settings, Rename Objects and Toolbar Preferences. Render Controls also has the Open RenderView PRO button handoff. Those panel changes remain in the Toolbar projects.
+- 0.0.64 prompts before a region render that mixes camera or frame content. Render Anyway applies the patch and records the override. Incompatible resolution and other render settings still block the patch.
+- Region rerender, hide outline, crop/export region and clipboard region remain later enhancements.
+- Follow Mouse is deferred to M8 consideration and is outside the M4 exit criteria.
+- Kept slots currently store Combined. Persistent pass storage and capture with custom compositor graphs are follow-up work outside the M4 exit criteria.
+- [ ] Before M5 Levels, prototype and verify an optional Live EEVEE Preview in RenderView PRO. Use Blender's rendered camera viewport to update after lighting, material, and object changes. Verify the render-camera lock, switching back to the image viewer, preserving A/B and slots, and compatibility with Toolbar Viewport Focus.
 Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
 
 ## M5 — Levels inspection
@@ -119,6 +135,8 @@ Exit: render full, Keep, change material, render region, verify unchanged outsid
 Exit: adjusted preview round-trips recipe, original pixel checksum unchanged, exported preview matches reference transformation within format tolerance.
 
 ## M6 — Production beta
+
+- [ ] Track the intermittent black line above the detached toolbar. The user saw it during pointer movement in 0.0.49 and reported that clicking away and back cleared it temporarily. Disposable Windows tests did not reproduce it.
 - [ ] Windows test on user's machines; Cycles/EEVEE matrix, V-Ray capability probe with unsupported controls clearly marked.
 - [ ] Performance/stability: 4K/large EXRs, cache limits, memory release, no eager decoding of all slots, responsive UI, save/load failure recovery, restart, multi-scene switching, multiple windows, high DPI.
 - [ ] Always on top/monitor persistence where supported; optional hold-to-inspect mode (lower priority), restore layout on release/focus loss; choose a safe configurable key, avoid Windows Alt+Space system menu. Space toggles A/B while inspecting.
@@ -132,6 +150,8 @@ Exit: user approves actual production test; v1.0 release only after core regress
 
 ## M8 — Optional enhancements
 Difference/side-by-side modes, drag and drop, render notifications, compositor node group generation for Levels recipe, additional V-Ray adapters, advanced image adjustments only if needed.
+
+- Reconsider Follow Mouse if prioritizing pixels around the pointer would improve Cycles or EEVEE workflows. Verify that the engine can reprioritize an active render before exposing the control.
 
 ## Keymap (viewer focus only; configurable)
 | Key | Action |

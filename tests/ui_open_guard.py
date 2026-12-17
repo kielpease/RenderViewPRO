@@ -26,9 +26,10 @@ save_dialog.choose=choose_save
 stage=0
 
 
-def choice(action,expected=None):
+def choice(action,expected=None,clear_after=False):
     try:
-        return bpy.ops.renderview_pro.open_choice(action=action,expected=expected or open_guard.revision())
+        return bpy.ops.renderview_pro.open_choice(action=action,expected=expected or open_guard.revision(),
+                                                  clear_after=clear_after)
     except RuntimeError:
         return {'CANCELLED'}
 
@@ -105,8 +106,35 @@ def step():
                 assert any(e['note']=='New note needs protection' for e in slots._store.data['slots'])
                 stage=4
             elif stage==4:
+                current=viewer._current_source()
+                reference=slots._store.data['reference']
+                selected_save=None
+                assert choice('CANCEL',clear_after=True)=={'FINISHED'}
+                choice('SAVE',clear_after=True)
+                assert viewer._current_source()==current
+                selected_save=(str(root/'absent-folder/clear.png'),'PNG')
+                assert choice('SAVE',clear_after=True)=={'CANCELLED'}
+                assert viewer._current_source()==current
+                assert choice('DISCARD','stale-revision',clear_after=True)=={'CANCELLED'}
+                assert viewer._current_source()==current
+                selected_save=(str(root/'save-before-clear.exr'),'OPEN_EXR')
+                assert choice('SAVE',clear_after=True)=={'FINISHED'}
+                assert (root/'save-before-clear.exr').is_file()
+                assert viewer._current_source() is None and area.spaces.active.image is None
+                assert slots._store.data['reference']==reference
+                bpy.ops.renderview_pro.open_image(filepath=str(ROOT/'tests/images/transparent-patches.png'))
+                count=len(slots._store.data['slots'])
+                assert choice('KEEP',clear_after=True)=={'FINISHED'}
+                assert len(slots._store.data['slots'])==count+1
+                assert slots._store.data['reference']==reference
+                assert viewer._current_source() is None and area.spaces.active.image is None
+                bpy.ops.renderview_pro.slot_select(identity=reference)
+                assert area.spaces.active.image is not None and viewer._current_source() is None
+                bpy.ops.renderview_pro.open_image(filepath=str(ROOT/'tests/images/transparent-patches.png'))
+                assert choice('DISCARD',clear_after=True)=={'FINISHED'}
+                assert viewer._current_source() is None and area.spaces.active.image is None
                 viewer.unregister()
-                finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; factory-startup PNG/EXR, no render; actual prompt, Cancel, cancelled/invalid Open, cancelled/failed Save, Save A while B selected, save/keep continuation, metadata notes, stale protection and successful replacement\n')
+                finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; factory-startup PNG/EXR, no render; Open protection, Clear Cancel/failed and cancelled Save/stale revision, Save/Keep/Discard & Clear, slots and B retained\n')
                 return None
         return .8
     except Exception:

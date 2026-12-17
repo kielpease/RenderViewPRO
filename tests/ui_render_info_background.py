@@ -1,4 +1,4 @@
-"""Regression: native render-info text over a transparent, zoomed render."""
+"""Verify completed renders show transparency without the legacy stats strip."""
 import sys
 import traceback
 import time
@@ -73,7 +73,7 @@ def step():
             for x in range(r.width//2, min(r.width//2+80, r.width-100)):
                 offset = ((r.y+y)*width+r.x+x)*4
                 samples[mode][label].append(tuple(data[offset:offset+3]))
-        # Capture the native text block for a glyph visibility regression check.
+        # Check the former text area for bright stats glyphs.
         samples[mode]['text'] = [tuple(data[((r.y+y)*width+r.x+x)*4:((r.y+y)*width+r.x+x)*4+3]) for y in range(r.height-24, r.height) for x in range(15, min(400,r.width))]
         bpy.data.images.remove(image)
         phase += 1
@@ -85,10 +85,10 @@ def step():
             strip = samples[mode]['strip']
             low, high = min(p[0] for p in strip), max(p[0] for p in strip)
             assert high-low < 0.015, (mode, 'checker remains behind render info', low, high)
-        assert max(max(p) for p in samples['BLACK']['text']) > 0.8, 'Native render-info text disappeared'
+        assert max(max(p) for p in samples['BLACK']['text']) < 0.65, 'Legacy stats still overlay the image'
         assert max(max(p) for p in samples['BLACK']['strip']) < 0.015
         assert min(min(p) for p in samples['WHITE']['strip']) > 0.5
-        finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; {engine} transparent Render Result zoomed 16x; no checker behind native render-info strip; text retained\n')
+        finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; {engine} transparent completed image zoomed 16x with no legacy stats strip\n')
     except Exception:
         finish(traceback.format_exc())
 

@@ -2,12 +2,21 @@
   "version": 1,
   "slots": [
     {
+<<<<<<< HEAD
       "id": "04dba49b-293e-4087-a160-1fdf1f118a57",
       "revision": "361223b8-e6d2-4a4c-a4b6-02b868a73d18",
       "extension": ".exr",
       "metadata": {
         "Type": "Render · Combined capture",
         "Project": "D:\\060_Dev\\RenderViewPRO\\TempScene.blend",
+=======
+      "id": "9e2abc1b-108b-4ab2-9e98-951e9d653a31",
+      "revision": "c464dbb0-6411-4f6e-8897-ed268a1d6dad",
+      "extension": ".exr",
+      "metadata": {
+        "Type": "Render · Combined capture",
+        "Project": "D:\\Work\\BlenderFiles\\RenderViewPRO\\TempScene.blend",
+>>>>>>> 3f0d5415f8ec6d9b4a49146ea2757b273a147128
         "Scene": "Scene",
         "Frame": "1",
         "Camera": "Camera",
@@ -15,6 +24,7 @@
         "Device": "GPU",
         "Samples": "512",
         "Enabled layers": "View Layer",
+<<<<<<< HEAD
         "Started": "2026-12-15T10:57:41-06:00",
         "Color management": "sRGB / Filmic / Low Contrast",
         "Exposure / Gamma": "0.4 EV / 1.08",
@@ -24,6 +34,17 @@
         "Precision": "Float",
         "Alpha": "PREMUL",
         "Image ID": "361223b8-e6d2-4a4c-a4b6-02b868a73d18"
+=======
+        "Started": "2026-12-16T15:38:49-06:00",
+        "Color management": "sRGB / Filmic / Low Contrast",
+        "Exposure / Gamma": "0.4 EV / 1.08",
+        "Blender": "5.2.5 LTS",
+        "Duration": "1.87 s",
+        "Dimensions": "1280 × 720",
+        "Precision": "Float",
+        "Alpha": "PREMUL",
+        "Image ID": "c464dbb0-6411-4f6e-8897-ed268a1d6dad"
+>>>>>>> 3f0d5415f8ec6d9b4a49146ea2757b273a147128
       },
       "note": "",
       "locked": false,
@@ -32,12 +53,21 @@
       "color_space": "Linear Rec.709"
     },
     {
+<<<<<<< HEAD
       "id": "0475ff09-a19a-4fc7-b066-783756b5c6f4",
       "revision": "0bf1355a-23ab-4c97-aa45-4aa938ac6a48",
       "extension": ".exr",
       "metadata": {
         "Type": "Render · Combined capture",
         "Project": "D:\\060_Dev\\RenderViewPRO\\TempScene.blend",
+=======
+      "id": "b36cdd48-fe2f-49d5-8935-d42d9a4ff276",
+      "revision": "ddb8e4dc-8f28-469d-8105-5618671b2cc5",
+      "extension": ".exr",
+      "metadata": {
+        "Type": "Region render · Combined",
+        "Project": "D:\\Work\\BlenderFiles\\RenderViewPRO\\TempScene.blend",
+>>>>>>> 3f0d5415f8ec6d9b4a49146ea2757b273a147128
         "Scene": "Scene",
         "Frame": "1",
         "Camera": "Camera",
@@ -45,6 +75,7 @@
         "Device": "GPU",
         "Samples": "512",
         "Enabled layers": "View Layer",
+<<<<<<< HEAD
         "Started": "2026-12-15T08:55:51-06:00",
         "Color management": "sRGB / Filmic / Low Contrast",
         "Exposure / Gamma": "0.4 EV / 1.08",
@@ -114,6 +145,19 @@
         "Precision": "Float",
         "Alpha": "PREMUL",
         "Image ID": "981f1be3-c182-4336-b22e-431748236343"
+=======
+        "Started": "2026-12-16T15:38:38-06:00",
+        "Color management": "sRGB / Filmic / Low Contrast",
+        "Exposure / Gamma": "0.4 EV / 1.08",
+        "Blender": "5.2.5 LTS",
+        "Base revision": "be2c63c9-0b8d-402e-8b2e-b2b5aeedfa8f",
+        "Region (x0, y0, x1, y1)": "152, 385, 803, 611",
+        "Duration": "0.54 s",
+        "Dimensions": "1280 × 720",
+        "Precision": "Float",
+        "Alpha": "PREMUL",
+        "Image ID": "ddb8e4dc-8f28-469d-8105-5618671b2cc5"
+>>>>>>> 3f0d5415f8ec6d9b4a49146ea2757b273a147128
       },
       "note": "",
       "locked": false,
@@ -122,5 +166,9 @@
       "color_space": "Linear Rec.709"
     }
   ],
+<<<<<<< HEAD
   "reference": "0475ff09-a19a-4fc7-b066-783756b5c6f4"
+=======
+  "reference": "b36cdd48-fe2f-49d5-8935-d42d9a4ff276"
+>>>>>>> 3f0d5415f8ec6d9b4a49146ea2757b273a147128
 }

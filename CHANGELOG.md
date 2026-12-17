@@ -1,5 +1,100 @@
 # Changelog
 
+## 0.0.69
+
+- Fit the image on two quick canvas clicks even when Blender delivers separate presses.
+- Hold the right mouse button over the image to show the pixel readout temporarily. Release it to dismiss the temporary readout.
+
+## 0.0.68
+
+- Double-click the viewer canvas to fit and center the image. Increase the toolbar button size.
+
+## 0.0.67
+
+- Open Render Settings and Render Info in the viewer's sidebar below the toolbar. Each panel has a Close button, and clicking its toolbar icon again also closes it.
+
+## 0.0.66
+
+- Give toolbar buttons and section gaps more space. Show the render pass picker as a framed dropdown with a chevron beside the channel controls.
+
+## 0.0.65
+
+- Group the viewer toolbar into Render, Image, Slots and Compare, Channels and Pass, View, and Utilities. Keep the native eyedropper for Pixel Inspector.
+- Show camera, frame, render status, time, and available memory figures in the Windows title bar. Keep status in the toolbar when a native title cannot be set.
+
+## 0.0.64
+
+- Region rendering asks for confirmation when the frame or camera changes. Render Anyway patches the rectangle and records the override in Render Info. Cancel keeps the current image.
+
+## 0.0.63
+
+- Keep RenderView PRO in its own temporary render window while Blender Toolbar expands or restores a viewport workspace. Restore the viewer editor when the workspace it opened in is removed.
+
+## 0.0.62
+
+- Render Settings shares Blender Render Controls' camera lock when that add-on is enabled. Viewer renders honor the lock and restore the scene camera and marker bindings afterward.
+- Completed renders display without Blender's legacy stats strip. The Windows title bar shows the frame, elapsed time, and memory statistics when Blender reports them.
+
+## 0.0.61
+
+- Refresh enabled render passes immediately before rendering, including changes made since the last project save.
+- Capture passes from native still renders tracked by RenderView PRO as well as from the viewer's Play button. The pass menu explains when a full render or a different output setting is needed.
+
+## 0.0.60
+
+- Region renders merge compatible pass pixels into their previously captured full-frame buffers. Passes without compatible data are labeled Stale in the Combined menu until a full render refreshes the catalog.
+
+## 0.0.59
+
+- The Combined menu lists captured passes by view layer after a full render started through RenderView PRO. Depth shows a grayscale preview with a separate raw distance readout.
+- A region render updates Combined and removes earlier pass choices until the next full render. Pass capture currently supports single-view Cycles and EEVEE scenes without a custom compositor or sequencer output.
+
+## 0.0.58
+
+- Clear Frame Buffer resets A to transparent at the current render resolution. The region and reference B stay available, and the next region render fills only the selected rectangle.
+- A cleared buffer can accept a region render after the camera moves. Existing rendered pixels still require compatible camera, frame, and render settings.
+
+## 0.0.57
+
+- Use the Render Region toolbar button to switch between region and full-frame rendering. Turning it back on restores the last rectangle for the current file session.
+
+## 0.0.56
+
+- Drag inside a render region to move it, or drag an edge or corner to resize it. Escape during the drag restores the previous rectangle.
+
+## 0.0.55
+
+- Draw a region on A and use the viewer's Render button to merge a Combined RGBA patch. Pixels outside the rectangle and kept originals are preserved. Each merge records its bounds and base revision.
+- Clear Region removes the selection so the viewer's Render button returns to full renders.
+
+## 0.0.54
+
+- Double-click a slot thumbnail to set it as B. Right-click a kept slot for Preview Slot, Set as B, Slot Info, Lock, and Remove.
+
+## 0.0.53
+
+- Preserve the A/B pan origin when the drawable canvas changes size during an image switch.
+
+## 0.0.52
+
+- Route Space to A/B over the viewer toolbar as well as the canvas. Dismiss Render Settings when clicking outside so the viewer can receive shortcuts again.
+
+## 0.0.51
+
+- Preserve the zoom percentage across A/B switches and restore the shared pan origin after the destination image draws. Carry the origin through repeated switches before redraw.
+
+## 0.0.50
+
+- Route middle-mouse drags over the detached canvas to Blender's image pan, including when the native pixel sampler is bound to the same button.
+
+## 0.0.49
+
+- Restore the full toolbar by using Blender's X icon for Clear Current. Validate toolbar icons against the installed Blender API.
+
+## 0.0.48
+
+- Add Clear Current Image with Keep, Save, Discard and Cancel protection. Preserve kept slots and reference B. Keep & Clear requires a free slot.
+
 ## 0.0.47
 
 - Add an Open options arrow with Open as A, Open into Slot and Open as B. Imports preserve A, archive original PNG/EXR bytes and preview the imported slot; plain slot import preserves the existing B reference.

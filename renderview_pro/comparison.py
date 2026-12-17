@@ -181,7 +181,7 @@ def draw():
         return
     space=context.space_data
     if space.image is not None:
-        native_views[context.window.as_pointer()]=(space.image.as_pointer(),tuple(space.zoom),
+        native_views[context.window.as_pointer()]=(space.image.as_pointer(),space.zoom_percentage,
             (context.region.width,context.region.height),context.region.view2d.view_to_region(0,0,clip=False))
     if not enabled() or _preview is None:
         return

@@ -18,10 +18,11 @@ _drag = None
 _error_reported = False
 _hover_since = 0
 _photo_shader = None
+_last_preview_click = None
 
 
 def clear():
-    global _scroll, _pointer, _drag
+    global _scroll, _pointer, _drag, _last_preview_click
     _textures.clear()
     for image in _images.values():
         try:
@@ -30,11 +31,13 @@ def clear():
             pass
     _images.clear()
     _scroll, _pointer, _drag = 0, None, None
+    _last_preview_click = None
 
 
 def deactivate():
-    global _pointer,_drag
+    global _pointer,_drag,_last_preview_click
     _pointer,_drag=None,None
+    _last_preview_click = None
 
 
 def prepare():
@@ -344,8 +347,31 @@ def draw():
         gpu.state.blend_set(previous_blend)
 
 
+def _show_slot_menu(context, entry):
+    identity = entry['id']
+    locked = entry.get('locked', False)
+
+    def draw(menu, _context):
+        layout = menu.layout
+        layout.operator_context = 'INVOKE_DEFAULT'
+        layout.operator('renderview_pro.slot_select', text='Preview Slot').identity = identity
+        for action, text, icon in (
+            ('REFERENCE', 'Set as B', 'CHECKMARK'),
+            ('INFO', 'Slot Info', 'INFO'),
+            ('LOCK', 'Unlock Slot' if locked else 'Lock Slot', 'UNLOCKED' if locked else 'LOCKED'),
+            ('REMOVE', 'Remove Slot', 'X'),
+        ):
+            row = layout.row()
+            row.enabled = action != 'REMOVE' or not locked
+            operator = row.operator('renderview_pro.slot_action', text=text, icon=icon)
+            operator.identity = identity
+            operator.action = action
+
+    context.window_manager.popup_menu(draw, title=entry['name'])
+
+
 def handle_event(context,window,area,event):
-    global _scroll,_pointer,_drag,_hover_since
+    global _scroll,_pointer,_drag,_hover_since,_last_preview_click
     if not slots._shown or context.window!=window or getattr(context,'region_popup',None) is not None:
         return False
     region=next((r for r in area.regions if r.type=='WINDOW'),None)
@@ -357,6 +383,7 @@ def handle_event(context,window,area,event):
     grip=_inside(data['grip'],x,y)
     inside=_inside(data['bounds'],x,y) or grip
     if event.type=='WINDEACTIVATE':
+        _last_preview_click = None
         deactivate()
         area.tag_redraw()
         return False
@@ -394,13 +421,25 @@ def handle_event(context,window,area,event):
             area.tag_redraw()
         return True
     if not inside:
+        if event.type in {'LEFTMOUSE','RIGHTMOUSE'} and event.value=='PRESS':
+            _last_preview_click = None
         return False
     if event.type in {'WHEELUPMOUSE','WHEELDOWNMOUSE'}:
         _scroll+=(-1 if event.type=='WHEELUPMOUSE' else 1)*55*scale
         _scroll=max(0,min(data['max_scroll'],_scroll))
         area.tag_redraw()
         return True
-    if event.type=='LEFTMOUSE' and event.value=='PRESS':
+    if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
+        _last_preview_click = None
+        card = next((card for card in data['cards'] if card['entry'] is not None
+                     and _inside(card['rect'], x, y) and _inside(data['content'], x, y)), None)
+        if card is not None:
+            with context.temp_override(window=window, area=area, region=region):
+                _show_slot_menu(context, card['entry'])
+            area.tag_redraw()
+        return True
+    if event.type=='LEFTMOUSE' and event.value in {'PRESS','DOUBLE_CLICK'}:
+        previous_click, _last_preview_click = _last_preview_click, None
         _hover_since=monotonic()
         if grip:
             _drag='WIDTH'
@@ -424,7 +463,15 @@ def handle_event(context,window,area,event):
                             if button['action']!='REMOVE' or not entry.get('locked'):
                                 bpy.ops.renderview_pro.slot_action('INVOKE_DEFAULT',identity=entry['id'],action=button['action'])
                         else:
-                            bpy.ops.renderview_pro.slot_select('EXEC_DEFAULT',identity=entry['id'])
+                            now = monotonic()
+                            interval = context.preferences.inputs.mouse_double_click_time / 1000
+                            if (previous_click is not None and previous_click[0] == entry['id']
+                                    and now - previous_click[1] <= interval
+                                    and max(abs(x-previous_click[2]),abs(y-previous_click[3])) <= 5*scale):
+                                bpy.ops.renderview_pro.slot_action('EXEC_DEFAULT',identity=entry['id'],action='REFERENCE')
+                            else:
+                                bpy.ops.renderview_pro.slot_select('EXEC_DEFAULT',identity=entry['id'])
+                                _last_preview_click = (entry['id'], now, x, y)
                         break
             except RuntimeError:
                 pass  # Operators already show their own actionable error.

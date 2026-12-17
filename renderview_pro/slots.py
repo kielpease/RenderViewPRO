@@ -331,6 +331,7 @@ class RENDERVIEWPRO_OT_keep(bpy.types.Operator):
     expected_revision: bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
     expected_victim: bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
     open_after: bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
+    clear_after: bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -347,6 +348,9 @@ class RENDERVIEWPRO_OT_keep(bpy.types.Operator):
             self.report({'ERROR'}, str(failure))
             return {'CANCELLED'}
         if len(store.data['slots']) == 8 and not kept():
+            if self.clear_after:
+                self.report({'ERROR'}, 'Free a slot before choosing Keep & Clear')
+                return {'CANCELLED'}
             if all(e.get('locked') for e in store.data['slots']):
                 self.report({'ERROR'}, 'All eight slots are locked')
                 return {'CANCELLED'}
@@ -371,15 +375,16 @@ class RENDERVIEWPRO_OT_keep(bpy.types.Operator):
             self.report({'ERROR'}, 'The current image changed; try Keep again')
             return {'CANCELLED'}
         try:
-            _entry, added = keep(context,self.replace_oldest,self.expected_victim or None)
+            _entry, added = keep(context,self.replace_oldest and not self.clear_after,
+                                 self.expected_victim or None,assign_reference=not self.clear_after)
         except (OSError, ValueError, RuntimeError, KeyError) as failure:
             self.report({'ERROR'}, f'Could not Keep: {failure}')
             return {'CANCELLED'}
         self.report({'INFO'}, 'Kept in slot 01' if added else 'This revision is already kept')
-        if self.open_after:
+        if self.open_after or self.clear_after:
             from . import open_guard
             try:
-                open_guard.resume(context,self.expected_revision or open_guard.revision())
+                return open_guard.resume(context,self.expected_revision or open_guard.revision(),self.clear_after)
             except (ValueError,RuntimeError) as failure:
                 self.report({'ERROR'},str(failure))
                 return {'CANCELLED'}
@@ -389,6 +394,7 @@ class RENDERVIEWPRO_OT_keep(bpy.types.Operator):
 class RENDERVIEWPRO_OT_slot_select(bpy.types.Operator):
     bl_idname = 'renderview_pro.slot_select'
     bl_label = 'View Kept Slot'
+    bl_description = 'Preview this kept image without changing A or B'
     identity: bpy.props.StringProperty()
 
     @classmethod

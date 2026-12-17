@@ -76,13 +76,19 @@ class ViewerSize:
         self.pending_zoom = None
         self.previous_handles = None
         self.previous_title = None
+        self.title_info = ''
+        self.default_size = None
 
-    def attach(self, before):
+    def title(self):
+        return f'{VIEWER_TITLE} | {self.title_info}' if self.title_info else VIEWER_TITLE
+
+    def attach(self, before, default_size=None, existing_render_window=False):
         self.handle = None
         self.previous_title = None
         self.last_size = None
         self.last_zoom = None
         self.settings = {}
+        self.default_size = default_size
         try:
             data = json.loads(_settings_path().read_text(encoding="utf-8"))
             if isinstance(data, list):
@@ -94,20 +100,23 @@ class ViewerSize:
         zoom = self.settings.get("zoom")
         self.pending_zoom = zoom if type(zoom) in (int, float) and 0 < zoom <= 256 else None
         self.previous_handles = before if _user32 is not None else None
-        self._attach_handle()
+        self._attach_handle(existing_render_window=existing_render_window)
 
-    def _attach_handle(self):
+    def _attach_handle(self, *, existing_render_window=False):
         if self.previous_handles is None:
             return
         created = window_handles() - self.previous_handles
+        if not created and existing_render_window:
+            titles = {'Blender Render', bpy.app.translations.pgettext_iface('Blender Render')}
+            created = {handle for handle in self.previous_handles if _title(handle) in titles}
         if len(created) != 1:
             return
         self.handle, = created
         self.previous_handles = None
         self.previous_title = _title(self.handle)
-        _user32.SetWindowTextW(self.handle, VIEWER_TITLE)
-        size = self.settings.get("size")
-        if isinstance(size, list) and len(size) == 2 and all(
+        _user32.SetWindowTextW(self.handle, self.title())
+        size = self.settings.get("size", self.default_size)
+        if isinstance(size, (list, tuple)) and len(size) == 2 and all(
             type(value) is int and 160 <= value <= 32768 for value in size
         ):
             _user32.SetWindowPos(self.handle, None, 0, 0, *size, 0x16)
@@ -119,8 +128,8 @@ class ViewerSize:
 
     def remember(self, zoom=None):
         self._attach_handle()
-        if self.handle is not None and _title(self.handle) != VIEWER_TITLE:
-            _user32.SetWindowTextW(self.handle, VIEWER_TITLE)
+        if self.handle is not None and _title(self.handle) != self.title():
+            _user32.SetWindowTextW(self.handle, self.title())
         changed = False
         if self.handle is not None and not _user32.IsIconic(self.handle) and not _user32.IsZoomed(self.handle):
             size = _size(self.handle)

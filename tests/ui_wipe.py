@@ -38,14 +38,16 @@ def pixel(image,x,y):
     return tuple(image.pixels[index:index+3])
 
 
-def key(kind):
-    window.event_simulate(type='MOUSEMOVE',value='NOTHING',x=region.x+30,y=region.y+100)
-    window.event_simulate(type=kind,value='PRESS',x=region.x+30,y=region.y+100)
-    window.event_simulate(type=kind,value='RELEASE',x=region.x+30,y=region.y+100)
+def key(kind, target=None):
+    target = target or region
+    x, y = target.x + 30, target.y + min(100, target.height // 2)
+    window.event_simulate(type='MOUSEMOVE',value='NOTHING',x=x,y=y)
+    window.event_simulate(type=kind,value='PRESS',x=x,y=y)
+    window.event_simulate(type=kind,value='RELEASE',x=x,y=y)
 
 
 def step():
-    global stage,window,area,region,a,b,bpixel,point,a_source,hashes,anchor
+    global stage,window,area,region,a,b,bpixel,point,a_source,hashes,anchor,fitted_zoom
     try:
         if stage==0:
             a=fixture('A.png',(.8,.05,.1,1));b=fixture('B.png',(.05,.2,.7,.5 if case in {'transparent','white','checker'} else 1))
@@ -157,8 +159,68 @@ def step():
             elif stage==10:
                 actual=region.view2d.view_to_region(0,0,clip=False)
                 assert max(abs(x-y) for x,y in zip(anchor,actual))<=1,('B/A pan origin changed',anchor,actual)
+                bpy.ops.renderview_pro.compare()
+                bpy.ops.renderview_pro.current()
+                bpy.ops.renderview_pro.compare()
+                stage=11
+            elif stage==11:
+                actual=region.view2d.view_to_region(0,0,clip=False)
+                assert max(abs(x-y) for x,y in zip(anchor,actual))<=1,('Rapid A/B changed pan origin',anchor,actual)
+                assert area.spaces.active.zoom[0]==4
+                header = next(r for r in area.regions if r.type == 'HEADER')
+                key('SPACE', header)
+                stage=12
+            elif stage==12:
+                assert slots._selected is None, 'Space over the header did not return to A'
+                bpy.ops.renderview_pro.toolbar(action='SETTINGS')
+                stage=13
+            elif stage==13:
+                x, y = region.x + region.width // 2, region.y + region.height // 2
+                window.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+                window.event_simulate(type='LEFTMOUSE', value='PRESS', x=x, y=y)
+                window.event_simulate(type='LEFTMOUSE', value='RELEASE', x=x, y=y)
+                stage=14
+            elif stage==14:
+                key('SPACE')
+                stage=15
+            elif stage==15:
+                assert slots._selected == slots._store.data['reference'], 'Space did not compare after leaving Render Settings'
+                assert bpy.ops.renderview_pro.fit() == {'FINISHED'}
+                stage=16
+            elif stage==16:
+                anchor = region.view2d.view_to_region(0, 0, clip=False)
+                fitted_zoom = area.spaces.active.zoom_percentage
+                key('SPACE')
+                stage=17
+            elif stage==17:
+                assert slots._selected is None
+                assert abs(area.spaces.active.zoom_percentage - fitted_zoom) < .01
+                actual = region.view2d.view_to_region(0, 0, clip=False)
+                assert max(abs(x-y) for x,y in zip(anchor,actual)) <= 1, ('Fit B to A', anchor, actual)
+                assert bpy.ops.renderview_pro.fit() == {'FINISHED'}
+                stage=18
+            elif stage==18:
+                bpy.ops.image.view_pan(offset=(7, -11))
+                stage=19
+            elif stage==19:
+                anchor = region.view2d.view_to_region(0, 0, clip=False)
+                fitted_zoom = area.spaces.active.zoom_percentage
+                key('SPACE')
+                stage=20
+            elif stage==20:
+                assert slots._selected == slots._store.data['reference']
+                assert abs(area.spaces.active.zoom_percentage - fitted_zoom) < .01
+                actual = region.view2d.view_to_region(0, 0, clip=False)
+                assert max(abs(x-y) for x,y in zip(anchor,actual)) <= 1, ('Fit and pan A to B', anchor, actual)
+                key('W')
+                stage=21
+            elif stage==21:
+                assert comparison.enabled()
+                assert abs(area.spaces.active.zoom_percentage - fitted_zoom) < .01
+                actual = region.view2d.view_to_region(0, 0, clip=False)
+                assert max(abs(x-y) for x,y in zip(anchor,actual)) <= 1, ('Entering wipe', anchor, actual)
                 viewer.unregister()
-                finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; factory-startup PNG fixtures, no render; native/wipe B screenshot match {bpixel}; divider drag, horizontal, pan, W/Space/A/B, B pixel sampling, unequal dimensions without stretching, original hashes and cleanup\n')
+                finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; case {case}; native/wipe B screenshot match {bpixel}; divider drag, horizontal, pan, W/Space/A/B, B pixel sampling, unequal dimensions, Fit A/B and shared pan through wipe, original hashes and cleanup\n')
                 return None
         return .8
     except Exception:

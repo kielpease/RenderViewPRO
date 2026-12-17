@@ -29,7 +29,7 @@ def run(action):
 
 
 def step():
-    global stage,window,area,region,identity,save_choose
+    global stage,window,area,region,identity,save_choose,sidebar_before
     try:
         if stage==0:
             bpy.context.preferences.view.use_save_prompt=False
@@ -61,22 +61,32 @@ def step():
                 description=viewer.RENDERVIEWPRO_OT_channel.description(bpy.context,SimpleNamespace(channel=channel))
                 assert 'grayscale' not in description if channel=='COLOR_ALPHA' else 'intensity' in description
                 assert '(' in description
+            sidebar_before = area.spaces.active.show_region_ui
             run('SETTINGS')
             stage=2
         elif stage==2:
+            assert area.spaces.active.show_region_ui and viewer._tool_panel == 'SETTINGS'
+            sidebar = next(r for r in area.regions if r.type == 'UI')
+            assert sidebar.active_panel_category == 'RenderView PRO'
             with bpy.context.temp_override(window=window):
                 bpy.ops.screen.screenshot(filepath=str(ROOT/'dist/toolbar-settings-0.0.44.png'))
-            esc()
+            with bpy.context.temp_override(window=window,area=area,region=sidebar):
+                assert bpy.ops.renderview_pro.close_panel() == {'FINISHED'}
+            assert viewer._tool_panel is None
             stage=3
         elif stage==3:
+            assert area.spaces.active.show_region_ui == sidebar_before
             run('INFO')
             stage=4
         elif stage==4:
+            assert area.spaces.active.show_region_ui and viewer._tool_panel == 'INFO'
             with bpy.context.temp_override(window=window):
                 bpy.ops.screen.screenshot(filepath=str(ROOT/'dist/render-info-storage-0.0.44.png'))
-            esc()
+            run('INFO')
+            assert viewer._tool_panel is None
             stage=5
         elif stage==5:
+            assert area.spaces.active.show_region_ui == sidebar_before
             from renderview_pro import save_dialog
             original_choose=save_dialog.choose
             direct_calls=[]
@@ -94,7 +104,6 @@ def step():
         elif stage==6:
             with bpy.context.temp_override(window=window):
                 bpy.ops.screen.screenshot(filepath=str(ROOT/'dist/toolbar-save-0.0.44.png'))
-            esc()
             stage=7
         elif stage==7:
             with bpy.context.temp_override(window=window,area=area,region=region):
@@ -128,7 +137,7 @@ def step():
             assert save_calls and save_calls[0]['title'].startswith('Save Original'),'Ctrl+S did not use viewer Save Original'
             assert slots._selected==identity
             viewer.unregister()
-            finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; factory-startup PNG, no render; actual settings/info/save popups, Ctrl+S dispatch/cancel, slot info edit/cancel, note synchronization, channel descriptions, automatic/custom/temporary resolved storage\n')
+            finish(f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; factory-startup PNG, no render; Settings and Info sidebar controls and close, Ctrl+S dispatch/cancel, slot info edit/cancel, note synchronization, channel descriptions, automatic/custom/temporary resolved storage\n')
             return None
         return .7
     except Exception:
