@@ -1,5 +1,5 @@
 # RenderView PRO — Project Agenda
-Planning baseline • December 10, 2026 • All milestones pending
+Planning baseline • December 10, 2026 • M4 core accepted • M5 next
 Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
 ## Mission
@@ -26,7 +26,7 @@ Initial prototype and evidence: [M0 feasibility and architecture decision](docs/
 - [ ] Confirm actual Blender version and supported Python APIs. Prototype detached window, focus-scoped keymaps, custom header/status/side panels, DPI scaling and cleanup.
 - [ ] Prototype Render menu: RenderView PRO > Open RenderView PRO, Use as Default Render Viewer, Viewer Settings. Test F12/F11 and standard menu paths, disabling restores native behavior; background rendering never opens UI. Avoid broad monkey patches.
 - [ ] Test live render result access, cancellation, full-resolution float/alpha capture, passes/view layers, native color management, border render output coordinates and crop behavior. Verify whether native result can be read safely during rendering.
-- [ ] Test clipboard, window reuse, monitor position, always-on-top and keyboard focus-loss behavior. Evaluate Follow Mouse engine support; never fake tile prioritization.
+- [ ] Test clipboard, window reuse, monitor position, always-on-top and keyboard focus-loss behavior.
 - [ ] Choose native Image Editor extension vs custom canvas based on prototypes. Record limitations and supported engine capabilities. If default viewer substitution is not supported robustly, propose native menu/keymap fallback before building.
 Exit: working proof of concept in actual Blender; architecture decision record and tested capability matrix. No feature promised solely on an assumed API.
 
@@ -111,11 +111,18 @@ Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compar
 - 0.0.55 starts M4 with draw and clear selection, Combined RGBA patch merging, and base revision metadata. Single view and one enabled view layer in Cycles or EEVEE, with compositor and sequencer output excluded.
 - 0.0.56 adds dragging inside the region to move it and dragging edges or corners to resize it. Esc during a drag restores the previous rectangle. Transparent buffer clearing and pass support remain open.
 - 0.0.57 makes Render Region a toggle. It remembers the rectangle through full-frame renders in the current file session. Dragging outside the outline draws a replacement.
-- [ ] Region draw/move/resize, clear region separate from clear buffer; preserve outside pixels by default; merge patch into owned full-frame buffer with correct coordinates, resolution, alpha and color. Validate crop and border rounding. Never modify kept images.
+- [x] Draw, move, resize and toggle the region independently of Clear Frame Buffer. Merge into the owned full-frame buffer and preserve outside pixels and kept images. Verified crop coordinates, rounding, float RGBA and alpha in Cycles and EEVEE.
 - [x] 0.0.58 Clear Frame Buffer clears A to transparent and keeps the region and B. Keep/Save/Discard/Cancel protects unsaved A. A full render can still replace the cleared buffer.
-- [ ] Cancel/failure preserves previous committed buffer; partial preview only if clearly marked. Incompatible camera/frame/resolution/pass context: warn or require deliberate reset; metadata records base and patch render provenance. Tests compare outside-region pixels exactly.
-- [ ] Render pass dropdown lists actual available passes/layers, not hard-coded options; raw vs display color treatment. Preserve/merge compatible passes only; indicate missing or stale pass data.
-- [ ] Follow Mouse only if genuine engine support proven; otherwise disable and document. Region rerender, hide outline, crop/export region and clipboard region as later enhancements.
+- [x] Cancel/failure preserves the previous committed buffer. Warn on incompatible camera, frame or resolution. Record base revision and patch bounds. Tests compare outside-region pixels exactly.
+- [x] List captured passes by view layer. Keep raw values distinct from the display preview, merge compatible pass regions, and flag stale passes.
+  - 0.0.59 lists verified full-frame EXR captures by view layer for Cycles and EEVEE, including raw Depth and a grayscale preview.
+  - 0.0.60 merges compatible pass regions and labels incompatible or missing captures Stale. Capture with custom compositor graphs remains open.
+  - 0.0.61 refreshes pass settings from memory and captures tracked native still renders. The user confirmed region rendering with passes.
+- 0.0.62 shares the Blender Render Controls camera lock and moves available completed-render stats to the Windows title. Native side arrows remain a UI limitation.
+- 0.0.63 isolates the viewer from Blender Toolbar Viewport Focus. The user confirmed the fix. The Toolbar project has the temporary-window handoff for Render Settings, Rename Objects and Toolbar Preferences. Render Controls also has the Open RenderView PRO button handoff. Those panel changes remain in the Toolbar projects.
+- Region rerender, hide outline, crop/export region and clipboard region remain later enhancements.
+- Follow Mouse is deferred to M8 consideration and is outside the M4 exit criteria.
+- Kept slots currently store Combined. Persistent pass storage and capture with custom compositor graphs are follow-up work outside the M4 exit criteria.
 Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
 
 ## M5 — Levels inspection
@@ -141,6 +148,8 @@ Exit: user approves actual production test; v1.0 release only after core regress
 
 ## M8 — Optional enhancements
 Difference/side-by-side modes, drag and drop, render notifications, compositor node group generation for Levels recipe, additional V-Ray adapters, advanced image adjustments only if needed.
+
+- Reconsider Follow Mouse if prioritizing pixels around the pointer would improve Cycles or EEVEE workflows. Verify that the engine can reprioritize an active render before exposing the control.
 
 ## Keymap (viewer focus only; configurable)
 | Key | Action |

@@ -25,6 +25,12 @@ The background icon beside **A** opens a standard dropdown: Black (default), Che
 
 ## Pixel inspection
 
+### Render passes in the 0.0.61 test build
+
+Enable a pass such as **Z** in View Layer Properties, then start a full render with the viewer's Play button. Open **Combined** in the viewer toolbar and choose a captured layer and pass. With the eyedropper on, **Depth** reports the original distance while the preview shows nearer pixels in lighter gray. Click the same menu to return to Combined.
+
+Pass capture supports single-view Cycles and EEVEE still renders started through RenderView PRO, or through Blender's Render Image command when RenderView PRO is open or set to open on native render. It reads the current pass settings in memory. This requires compositing enabled and no custom compositor graph or sequencer output. Cryptomatte, Motion Vector, and auxiliary Alpha and Noisy Image outputs are outside this test build. A region render patches Combined and any pass with compatible full-frame and cropped buffers. Other known passes appear as **Stale** and are disabled. Turn off Render Region and start a full render to rebuild the pass catalog. Keep stores the Combined image.
+
 Pixel Inspector starts **off**. Complete a render through the viewer, enable the **eyedropper button**, then hover over the image. The bottom readout labels **X:**, **Y:**, **R:**, **G:**, **B:** and **A:** and groups Display sRGB RGBA, HSV, HEX with a swatch, and Raw RGBA in a compact strip. The strip uses two lines in narrower windows. The native click sampler is suppressed inside the detached viewer. Coordinates are zero based, with the origin at the bottom left. The eyedropper hides/shows the readout and remembers your choice for the session. Its black backing is 50% transparent.
 
 Press **N**, select **RenderView PRO**, and expand **Pixel Inspector** for both Raw and Display values, HSV, a HEX swatch and a matching **Pixel Readout** checkbox. Details remain available with the bottom bar hidden. Leaving the image retains a labeled last sample so you can open the sidebar.

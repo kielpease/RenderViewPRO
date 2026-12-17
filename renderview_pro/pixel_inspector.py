@@ -69,6 +69,10 @@ def source_image(space):
     image = space.image
     if image is None:
         return None, 'No image — hover a completed render to inspect pixels'
+    if raw_name := image.get('renderview_raw_pass'):
+        image = bpy.data.images.get(raw_name)
+        if image is None:
+            return None, 'Raw pass buffer unavailable'
     if image.type == 'RENDER_RESULT':
         if bpy.app.is_job_running('RENDER'):
             return None, 'Rendering — use Blender\'s native sampler for live pixels'
@@ -224,7 +228,8 @@ def update_sample(window, area, x, y):
     state.update(image=image.as_pointer(), side=side,position=position, raw=raw, display=display,
         hex=pixel_values.hex_rgba(display), reason=reason, last=False,
         format='float/HDR' if image.is_float and any(v < 0 or v > 1 for v in raw[:3]) else 'float' if image.is_float else '8-bit',
-        data=image.colorspace_settings.is_data, alpha=image.alpha_mode, message='')
+        data=image.colorspace_settings.is_data, alpha=image.alpha_mode, message='',
+        scalar_pass=image.get('renderview_scalar_pass'))
     if display is not None:
         bpy.context.window_manager.renderview_pro_inspector.swatch = (*pixel_values.swatch_rgb(display), 1.0)
 
@@ -354,6 +359,10 @@ class RENDERVIEWPRO_PT_inspector(bpy.types.Panel):
         layout.label(text=('Last sample: ' if state.get('last') else '') + f"X: {state['position'][0]}  Y: {state['position'][1]}")
         layout.label(text='Origin: bottom left, zero based')
         layout.label(text=f"Source: {state['format']} / {state['alpha']}")
+        if state.get('scalar_pass'):
+            layout.label(text=f"Raw {state['scalar_pass']}: {state['raw'][0]:.6g}")
+            layout.label(text='Grayscale preview maps nearer pixels to lighter values')
+            return
         raw_label = 'Data' if state['data'] else 'Raw linear' if state['format'].startswith('float') else 'Raw encoded'
         layout.label(text=f'{raw_label} RGBA:')
         grid = layout.grid_flow(row_major=True, columns=2, even_columns=True)
@@ -398,7 +407,9 @@ def draw():
             position=state['side']+'  |  '+position
         raw = f'{label} RGBA    ' + pixel_values.format_rgba(state['raw'])
         display = state['display']
-        if display is None:
+        if state.get('scalar_pass'):
+            groups = [position, f"Raw {state['scalar_pass']}  {state['raw'][0]:.6g}"]
+        elif display is None:
             groups = [position, state['reason'], raw]
         else:
             groups = [position, 'Display RGBA  ' + pixel_values.format_rgba(display),

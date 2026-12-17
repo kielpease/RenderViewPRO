@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.0.63
+
+- Keep RenderView PRO in its own temporary render window while Blender Toolbar expands or restores a viewport workspace. Restore the viewer editor when the workspace it opened in is removed.
+
+## 0.0.62
+
+- Render Settings shares Blender Render Controls' camera lock when that add-on is enabled. Viewer renders honor the lock and restore the scene camera and marker bindings afterward.
+- Completed renders display without Blender's legacy stats strip. The Windows title bar shows the frame, elapsed time, and memory statistics when Blender reports them.
+
+## 0.0.61
+
+- Refresh enabled render passes immediately before rendering, including changes made since the last project save.
+- Capture passes from native still renders tracked by RenderView PRO as well as from the viewer's Play button. The pass menu explains when a full render or a different output setting is needed.
+
+## 0.0.60
+
+- Region renders merge compatible pass pixels into their previously captured full-frame buffers. Passes without compatible data are labeled Stale in the Combined menu until a full render refreshes the catalog.
+
+## 0.0.59
+
+- The Combined menu lists captured passes by view layer after a full render started through RenderView PRO. Depth shows a grayscale preview with a separate raw distance readout.
+- A region render updates Combined and removes earlier pass choices until the next full render. Pass capture currently supports single-view Cycles and EEVEE scenes without a custom compositor or sequencer output.
+
 ## 0.0.58
 
 - Clear Frame Buffer resets A to transparent at the current render resolution. The region and reference B stay available, and the next region render fills only the selected rectangle.

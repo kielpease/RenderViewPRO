@@ -201,16 +201,25 @@ class RegionJob:
             setattr(self.scene.render, key, value)
 
     def merge(self, patch, path):
+        self.merge_buffers(self.base, patch, path)
+        return {
+            'Type': 'Region render · Combined',
+            'Base revision': self.base[image_info.INFO]['Image ID'],
+            'Region (x0, y0, x1, y1)': ', '.join(map(str, self.bounds)),
+        }
+
+    def merge_buffers(self, base, patch, path):
         width, height = self.base.size
         x0, y0, x1, y1 = self.bounds
         patch_width, patch_height = x1-x0, y1-y0
-        if (tuple(patch.size) != (patch_width, patch_height) or patch.channels != 4
-                or patch.colorspace_settings.name != self.base.colorspace_settings.name
-                or patch.alpha_mode != self.base.alpha_mode):
+        if (tuple(base.size) != (width, height) or base.channels != 4 or not base.is_float
+                or tuple(patch.size) != (patch_width, patch_height) or patch.channels != 4
+                or not patch.is_float or patch.colorspace_settings.name != base.colorspace_settings.name
+                or patch.alpha_mode != base.alpha_mode):
             raise ValueError('Region output does not match the expected bounds or base format')
         pixels = array('f', [0]) * (width * height * 4)
         patch_pixels = array('f', [0]) * (patch_width * patch_height * 4)
-        self.base.pixels.foreach_get(pixels)
+        base.pixels.foreach_get(pixels)
         patch.pixels.foreach_get(patch_pixels)
         stride = patch_width * 4
         for row in range(patch_height):
@@ -218,16 +227,11 @@ class RegionJob:
             pixels[offset:offset+stride] = patch_pixels[row*stride:(row+1)*stride]
         output = bpy.data.images.new('Region merge', width, height, alpha=True, float_buffer=True)
         try:
-            output.alpha_mode = self.base.alpha_mode
-            output.colorspace_settings.name = self.base.colorspace_settings.name
+            output.alpha_mode = base.alpha_mode
+            output.colorspace_settings.name = base.colorspace_settings.name
             output.pixels.foreach_set(pixels)
             output.update()
             with image_export.image_format(self.scene, '.exr'):
                 output.save_render(str(path), scene=self.scene)
         finally:
             bpy.data.images.remove(output)
-        return {
-            'Type': 'Region render · Combined',
-            'Base revision': self.base[image_info.INFO]['Image ID'],
-            'Region (x0, y0, x1, y1)': ', '.join(map(str, self.bounds)),
-        }

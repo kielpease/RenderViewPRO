@@ -154,7 +154,8 @@ def after_patch():
         assert tuple(image.size) == (width, height)
         info = image[viewer.image_info.INFO]
         assert info['Base revision'] == revision and info['Image ID'] != revision
-        assert info['Region (x0, y0, x1, y1)'] == ', '.join(map(str, bounds))
+        assert info['Region (x0, y0, x1, y1)'] == ', '.join(map(str, bounds)), (
+            info['Region (x0, y0, x1, y1)'], viewer.region_render.rectangle, window.width, window.height)
         assert tuple(getattr(scene.render, key) for key in viewer.region_render.RegionJob.border_keys) == border
         after = image.pixels[:]
         kept_image = bpy.data.images.load(str(viewer.slots.ensure().path(kept)), check_existing=False)
