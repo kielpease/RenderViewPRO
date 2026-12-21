@@ -7,3 +7,122 @@
 - Build local test archives with Blender's extension CLI. Keep generated archives and logs under dist/.
 - Keep only the user-approved ZIP in the stable directory. The approved version is 0.0.69. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
 - Launch Blender builds and test processes from dist/ using absolute source and test paths. Blender on Windows can leave stray thumbnail directories in its working directory.
+
+
+# RenderView PRO — Agent Instructions
+
+## Project Objective
+
+RenderView PRO is a Blender add-on designed to provide a streamlined, professional rendering workflow inspired by the 3ds Max Render Setup dialog and V-Ray Frame Buffer.
+
+The current project objective is to consolidate the existing RenderView PRO add-on with the Render Controls and Render Settings functionality currently implemented in the BlenderToolbar add-on.
+
+The resulting add-on must operate independently of BlenderToolbar while maintaining optional integration with it.
+
+## Development Environment
+
+- Windows
+- Blender Python API
+- Target the Blender version currently used by the existing projects.
+- Preserve compatibility with Cycles, Eevee, and V-Ray where supported.
+- GitHub-based source control and distribution.
+- Installable ZIP packages for development testing and stable releases.
+
+Verify actual Blender versions, repository locations, packaging conventions, and dependencies before implementation.
+
+## Core Architecture
+
+Maintain clear separation between:
+
+- Render viewer
+- Render controls and settings
+- Render buffer management
+- Render engine integration
+- Render event handling
+- Preferences
+- Toolbar integration
+- Shared utilities
+
+RenderView PRO must be the authoritative owner of rendering-related functionality.
+
+BlenderToolbar must act only as an optional access point for RenderView PRO.
+
+Do not create circular dependencies between the two add-ons.
+
+## Development Principles
+
+- Preserve existing working functionality.
+- Prefer migrating and refactoring existing code over rewriting it.
+- Maintain existing user workflows and keyboard shortcuts.
+- Keep UI layouts compact and prioritize the rendered image.
+- Avoid unnecessary external dependencies.
+- Avoid modifying unrelated BlenderToolbar functionality.
+- Do not introduce breaking changes without discussing them first.
+- Use Blender's supported Python APIs wherever practical.
+- Clearly distinguish verified functionality from experimental functionality.
+
+## Agent Accessibility
+
+Where practical, expose rendering operations through callable Blender operators or reusable Python functions.
+
+Separate business logic from UI drawing code.
+
+Rendering operations should be accessible to both human users and future Blender automation agents.
+
+Avoid requiring simulated mouse clicks or keyboard input for programmatic operations.
+
+Operations should return useful status information and actionable errors.
+
+## User Interface Requirements
+
+Provide two independently accessible interfaces:
+
+1. Render Settings
+2. RenderView PRO
+
+Render Settings must be accessible without opening the render viewer.
+
+RenderView PRO must provide direct access to Render Settings.
+
+Both interfaces must share the same underlying Blender scene properties and rendering functionality.
+
+## Repository Safety
+
+Before modifying code:
+
+- Inspect existing AGENTS.md files and repository documentation.
+- Inspect Git status and preserve uncommitted user changes.
+- Identify current working versions and build procedures.
+- Audit both add-ons.
+- Document migration dependencies.
+- Establish a baseline for regression testing.
+
+Do not delete legacy implementations until their replacements have been validated.
+
+Do not commit, push, publish releases, or modify production installations without authorization.
+
+## Testing and Distribution
+
+Maintain a repeatable development build process.
+
+Generate installable test ZIP packages using the existing distribution conventions where possible.
+
+Test registration, unregistration, installation, removal, and coexistence with BlenderToolbar.
+
+Distinguish development builds from approved stable releases.
+
+Stable releases will eventually be distributed through the BlenderStudioSetup repository.
+
+## Documentation
+
+Maintain documentation covering:
+
+- Architecture
+- Migration progress
+- Supported render engines
+- Public operators and automation interfaces
+- Known limitations
+- Testing procedures
+- Release notes
+
+Update documentation when architectural or functional changes are introduced.

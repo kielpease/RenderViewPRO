@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.71
+
+- Open the independent Render Settings window directly from the viewer toolbar gear. Compact settings remain in the N sidebar.
+
+## 0.0.70
+
+- Add an independent Render Settings window with the ported Cycles/EEVEE controls, output presets, pass flags and frame queue. Open it from Blender's Render menu or the viewer's Render Settings.
+- Import saved standalone Render Controls scene settings into RenderView PRO while preserving the native scene output settings.
+
 ## 0.0.69
 
 - Fit the image on two quick canvas clicks even when Blender delivers separate presses.

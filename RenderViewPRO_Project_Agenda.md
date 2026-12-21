@@ -1,5 +1,5 @@
 # RenderView PRO — Project Agenda
-Planning baseline • December 10, 2026 • M4 core accepted • Live EEVEE Preview before M5
+Planning baseline • December 10, 2026 • M4 core accepted • Consolidation, then Live EEVEE Preview, then M5
 Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
 ## Mission
@@ -124,7 +124,8 @@ Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compar
 - Region rerender, hide outline, crop/export region and clipboard region remain later enhancements.
 - Follow Mouse is deferred to M8 consideration and is outside the M4 exit criteria.
 - Kept slots currently store Combined. Persistent pass storage and capture with custom compositor graphs are follow-up work outside the M4 exit criteria.
-- [ ] Before M5 Levels, prototype and verify an optional Live EEVEE Preview in RenderView PRO. Use Blender's rendered camera viewport to update after lighting, material, and object changes. Verify the render-camera lock, switching back to the image viewer, preserving A/B and slots, and compatibility with Toolbar Viewport Focus.
+- [ ] Complete Render Settings consolidation before Live EEVEE Preview. Phase 1 audit is complete. The approved transition imports legacy scene settings, keeps the old add-on available during migration, and updates A once with the last successful queue frame while preserving B. See the [Phase 2 architecture review](docs/render-consolidation-architecture.md).
+- [ ] After consolidation and before M5 Levels, prototype and verify an optional Live EEVEE Preview in RenderView PRO. Use Blender's rendered camera viewport to update after lighting, material, and object changes. Verify the render-camera lock, switching back to the image viewer, preserving A/B and slots, and compatibility with Toolbar Viewport Focus.
 Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
 
 ## M5 — Levels inspection

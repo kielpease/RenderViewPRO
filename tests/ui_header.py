@@ -65,7 +65,9 @@ def start():
         assert actions.index('renderview_pro.copy_image') < actions.index('renderview_pro.channel')
         assert actions.index('renderview_pro.channel') < actions.index('renderview_pro.fit')
         assert any(name == 'prop' and kw.get('icon') == 'EYEDROPPER' for name, _, kw in calls)
-        assert actions.count('renderview_pro.toolbar')==4
+        assert actions.count('renderview_pro.toolbar')==3
+        assert any(name == 'operator' and args[0] == 'renderview_pro.open_render_settings'
+                   and kw.get('icon') == 'PREFERENCES' for name, args, kw in calls)
         assert any(args and args[0] == 'renderview_pro.toolbar' and kw.get('icon') == 'TRIA_DOWN'
                    for _, args, kw in calls)
         assert all(viewer._toolbar_icons[name].icon_id for name in ('save', 'fit','alpha'))

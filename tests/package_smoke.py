@@ -29,6 +29,9 @@ with TemporaryDirectory(dir=ROOT / 'dist') as directory:
         preferences.use_windows_save_dialog = False
         assert preferences.use_windows_save_dialog is False
         bpy.ops.renderview_pro.open.get_rna_type()
+        bpy.ops.renderview_pro.open_render_settings.get_rna_type()
+        bpy.ops.renderview_pro.start_render_queue.get_rna_type()
+        bpy.ops.renderview_pro.stop_render_queue.get_rna_type()
         bpy.ops.renderview_pro.render.get_rna_type()
         bpy.ops.renderview_pro.keep.get_rna_type()
         bpy.ops.renderview_pro.slot_select.get_rna_type()
@@ -40,6 +43,7 @@ with TemporaryDirectory(dir=ROOT / 'dist') as directory:
             repo_index=index, repo_directory=directory, pkg_id=package,
         ) == {'FINISHED'}
         assert addon not in bpy.context.preferences.addons
+        assert not hasattr(bpy.types.Scene, 'renderview_pro_settings')
         assert not (Path(directory) / package).exists()
     finally:
         repos.remove(repo)

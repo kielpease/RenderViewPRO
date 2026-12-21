@@ -20,6 +20,8 @@ from . import comparison
 from . import open_guard
 from . import region_render
 from . import render_camera
+from . import render_settings
+from .render_settings import rendering as settings_rendering
 
 _viewer = None
 _session = render_session.session
@@ -402,6 +404,8 @@ def _preferences(context):
 @persistent
 def _native_render_init(scene):
     global _native_render_scene, _native_viewer_opened
+    if settings_rendering.owns_render(scene):
+        return
     try:
         slots.current()
     except (OSError,ValueError) as error:
@@ -691,6 +695,9 @@ class RENDERVIEWPRO_OT_render(bpy.types.Operator):
 
     def execute(self, context):
         window, scene = context.window, context.scene
+        if settings_rendering.busy():
+            self.report({'WARNING'}, 'Wait until the Render Settings queue finishes')
+            return {'CANCELLED'}
         if not _has_viewer(context):
             if bpy.ops.renderview_pro.open() != {'FINISHED'}:
                 return {'CANCELLED'}
@@ -894,6 +901,7 @@ class RENDERVIEWPRO_MT_render(bpy.types.Menu):
 
     def draw(self, context):
         self.layout.operator("renderview_pro.open", text="Open Viewer")
+        self.layout.operator("renderview_pro.open_render_settings", text="Open Render Settings")
         self.layout.operator("renderview_pro.render", text="Render in Viewer")
         self.layout.separator()
         preferences = _preferences(context)
@@ -1363,12 +1371,13 @@ class RENDERVIEWPRO_PT_render_settings(bpy.types.Panel):
 
     @classmethod
     def poll(cls, context):
-        return _in_viewer(context) and _tool_panel == 'SETTINGS'
+        return _in_viewer(context) and _tool_panel in {None, 'SETTINGS'}
 
     def draw(self, context):
         scene = context.scene
         render = scene.render
-        _draw_panel_heading(self.layout, self.bl_label)
+        _draw_panel_heading(self.layout, self.bl_label, closable=_tool_panel == 'SETTINGS')
+        self.layout.operator('renderview_pro.open_render_settings', text='Full Render Settings', icon='PREFERENCES')
         layout = self.layout.column()
         layout.use_property_split = True
         layout.use_property_decorate = False
@@ -1429,12 +1438,13 @@ class RENDERVIEWPRO_PT_image_info(bpy.types.Panel):
         slots.draw_storage(self.layout)
 
 
-def _draw_panel_heading(layout, title):
+def _draw_panel_heading(layout, title, *, closable=True):
     row = layout.row()
     row.label(text=title)
-    close = row.row()
-    close.alignment = 'RIGHT'
-    close.operator('renderview_pro.close_panel', text='Close', icon='X')
+    if closable:
+        close = row.row()
+        close.alignment = 'RIGHT'
+        close.operator('renderview_pro.close_panel', text='Close', icon='X')
     layout.separator(factor=.5)
 
 
@@ -1591,8 +1601,9 @@ def _draw_header(self, context):
     row = self.layout.row(align=True)
     inspector = context.window_manager.renderview_pro_inspector
     row.prop(inspector, 'show_readout', text="", icon='EYEDROPPER', toggle=True)
-    row.operator('renderview_pro.toolbar', text='', icon='PREFERENCES',
-                 depress=_tool_panel == 'SETTINGS' and context.space_data.show_region_ui).action = 'SETTINGS'
+    settings_button = row.row(align=True)
+    settings_button.operator_context = 'INVOKE_DEFAULT'
+    settings_button.operator('renderview_pro.open_render_settings', text='', icon='PREFERENCES')
     row.operator('renderview_pro.toolbar', text='', icon='INFO',
                  depress=_tool_panel == 'INFO' and context.space_data.show_region_ui).action = 'INFO'
     if _viewer_size.handle is None and not inspector.show_readout:
@@ -1720,6 +1731,7 @@ def register():
     global _native_enabled, _check_restored_windows, _toolbar_icons, _region_draw_handle
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
+    render_settings.register()
     background.register(_in_viewer)
     comparison.register(_viewer_area,_current_source,_refresh_viewer)
     open_guard.register(_in_viewer,_current_source,_viewer_area)
@@ -1779,6 +1791,7 @@ def unregister():
     global _viewer, _native_render_scene, _opened_image, _toolbar_icons
     global _current_cleared, _region_draw_handle, _tool_panel, _tool_sidebar
     _tool_panel = _tool_sidebar = None
+    render_settings.unregister()
     region_render.clear()
     if _region_draw_handle is not None:
         bpy.types.SpaceImageEditor.draw_handler_remove(_region_draw_handle, 'WINDOW')
