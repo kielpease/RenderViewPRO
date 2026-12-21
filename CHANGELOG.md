@@ -2,6 +2,7 @@
 
 ## 0.0.71
 
+- Owner-approved stable release.
 - Open the independent Render Settings window directly from the viewer toolbar gear. Compact settings remain in the N sidebar.
 
 ## 0.0.70

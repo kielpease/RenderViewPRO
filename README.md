@@ -1,13 +1,13 @@
 # RenderView PRO
 
-RenderView PRO is a Windows-first Blender extension for detached render inspection. Stable version 0.0.69 includes persistent slots and A/B comparison, protected file operations, region rendering and captured render passes. Double-click the canvas to fit; hold the right mouse button to inspect pixels temporarily. Pixel Inspector starts off by default on Blender 5.2.5 LTS. macOS/Linux hardware validation remains pending.
+RenderView PRO is a Windows-first Blender extension with independent Render Settings and render viewer windows. [Owner-approved stable 0.0.71](stable/README.md) includes a Cycles and EEVEE frame queue, persistent slots and A/B comparison, protected file operations, region rendering and captured passes. Verified on Windows with Blender 5.2.5 LTS. macOS and Linux hardware validation remains pending.
 
 For screenshots and an explanation of the two viewer options, open the [Render Viewer Settings guide](docs/render-viewer-settings.html) in a browser.
 
-## Try the prototype
+## Install and open
 
-1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `stable/renderview_pro-0.0.69.zip` and enable RenderView PRO if Blender leaves it disabled.
-2. Choose **Render → RenderView PRO → Open Viewer**. The detached Image Editor displays Blender's Render Result. The header provides **Render**, **Fit**, and **1:1**. Click the current zoom percentage for presets from 12.5% to 400% or **Reset View**. **Shift+F** also resets to a centered Fit in the viewer. The gear beside Render opens **Render Settings** for the active camera, width, height, scale, and Cycles or EEVEE samples. During a render, Blender shows its progress bar with a Stop **×** button. Press N in that editor to show its RenderView PRO sidebar.
+1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `stable/renderview_pro-0.0.71.zip` and enable RenderView PRO if Blender leaves it disabled.
+2. Choose **Render → RenderView PRO → Open Viewer** to inspect renders, or **Open Render Settings** to configure and run renders with the viewer closed. The viewer's gear opens full Render Settings. Press **N** for the compact viewer settings, **Shift+F** or double-click to fit the image, and hold the right mouse button for temporary pixel inspection.
 3. Choose **Render → RenderView PRO → Render in Viewer** to open or reuse the detached viewer while rendering. **Native Blender Render Display** controls native renders started with F12 or the standard Render menu.
 4. Close the detached editor using the window close control. Disabling the extension removes its menu, header, sidebar and keymap. If the detached window is still open, it remains available as a regular Blender editor with its native header restored.
 
