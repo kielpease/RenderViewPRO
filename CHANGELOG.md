@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.73 — Live EEVEE prototype
+
+- Development checkpoint only; the user wants further work before approval. Stable remains 0.0.69.
+- Add an optional Live EEVEE camera viewport in the RenderView PRO window using a temporary scene with shared objects, lights and materials, while retaining the source render engine and camera.
+- Play/Pause (Space in live mode) freezes the displayed preview and stops EEVEE viewport rendering, then resumes with current scene edits. Image Viewer returns to the original images, A/B and slots. The preview itself is not a captured render or slot.
+- Disposable factory-startup validation passed on Blender 5.2.5 LTS (`5f2fd03c4701`): visible material, light and object updates; frozen pause and resumed edits; render-camera selection; unchanged Cycles source engine; image/slot/zoom round trips; save and window-close cleanup. The earlier black readings came from the GPU probe; final-window screenshots verify the displayed result.
+- This is a development prototype. Toolbar Viewport Focus, undo/load transitions, advanced scene features and performance still need validation.
+
+## 0.0.72
+
+- Base this development build on the supplied 0.0.71 archive, including its independent Render Settings window.
+- Separate the full-width Render Settings controls from Blender's Output Properties with additional space, a divider, and a labeled heading above the native Format panel. Sidebar layouts are unchanged.
+- Verified the native Properties host and sidebar in a disposable factory-startup profile on Blender 5.2.5 LTS (`5f2fd03c4701`), with Cycles selected.
+
 ## 0.0.69
 
 - Fit the image on two quick canvas clicks even when Blender delivers separate presses.

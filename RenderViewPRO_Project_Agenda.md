@@ -2,6 +2,8 @@
 Planning baseline • December 10, 2026 • M4 core accepted • Live EEVEE Preview before M5
 Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
+Checkpoint — December 21, 2026: save 0.0.73 as unapproved development work. Resume Live EEVEE prototype validation before M5; no stable promotion is authorized. Approved stable remains 0.0.69.
+
 ## Mission
 An image-first, detached Blender render viewer, installed as a standalone extension with native Render-menu integration and optional Blender Toolbar launch. No separate renderer, Blender fork, or full compositor unless explicitly reconsidered. Preserve original pixels and prioritize fast lighting/material iteration.
 
@@ -125,6 +127,7 @@ Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compar
 - Follow Mouse is deferred to M8 consideration and is outside the M4 exit criteria.
 - Kept slots currently store Combined. Persistent pass storage and capture with custom compositor graphs are follow-up work outside the M4 exit criteria.
 - [ ] Before M5 Levels, prototype and verify an optional Live EEVEE Preview in RenderView PRO. Use Blender's rendered camera viewport to update after lighting, material, and object changes. Verify the render-camera lock, switching back to the image viewer, preserving A/B and slots, and compatibility with Toolbar Viewport Focus.
+  - 0.0.73 development prototype: Live EEVEE switches the owned viewer area to a rendered camera viewport using a temporary linked scene. Play/Pause (Space) freezes the displayed preview and stops EEVEE viewport rendering; Image Viewer returns to captured images. Disposable factory-startup validation on Blender 5.2.5 LTS (`5f2fd03c4701`) passed visible material/light/object updates, pause/resume, camera selection, unchanged Cycles source engine, image/slot/zoom preservation, and save/window-close cleanup. Earlier black readings were from the GPU probe; final-window screenshots validate the actual display. See `dist/live-preview-validation.json` and `tests/ui_live_preview.py`. Toolbar Viewport Focus compatibility, undo/load transitions, advanced scene features and performance remain unverified; keep the overall prototype milestone open.
 Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
 
 ## M5 — Levels inspection

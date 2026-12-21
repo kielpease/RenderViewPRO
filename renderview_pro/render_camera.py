@@ -1,13 +1,17 @@
-"""Optional scene-local camera lock shared with Blender Render Controls."""
+"""Scene-local render camera selection shared by the two viewer interfaces."""
+
+from .render_settings.scene_settings import LEGACY, SETTINGS, migrate
 
 
 def controls_settings(scene):
-    settings = getattr(scene, 'blender_render_controls', None)
-    return settings if settings is not None and 'camera' in settings.bl_rna.properties else None
+    settings = getattr(scene, SETTINGS, None)
+    if settings is not None:
+        return settings
+    return getattr(scene, LEGACY, None)
 
 
 def lock(scene):
-    settings = controls_settings(scene)
+    settings = migrate(scene) if hasattr(scene, SETTINGS) else controls_settings(scene)
     camera = settings.camera if settings is not None else None
     if camera is None:
         return None

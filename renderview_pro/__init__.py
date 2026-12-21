@@ -20,6 +20,9 @@ from . import comparison
 from . import open_guard
 from . import region_render
 from . import render_camera
+from . import render_settings
+from . import live_preview
+from .render_settings import rendering as settings_rendering
 
 _viewer = None
 _session = render_session.session
@@ -68,7 +71,7 @@ def _restore_native_header():
     _native_header_draw = None
 
 
-def _viewer_area(window):
+def _owned_viewer_area(window):
     if window is None or _viewer is None:
         return None
     viewer_window, viewer_screen, viewer_area = _viewer
@@ -76,9 +79,15 @@ def _viewer_area(window):
         return None
     return next(
         (area for area in window.screen.areas
-         if area.as_pointer() == viewer_area and area.type == 'IMAGE_EDITOR'),
+         if area.as_pointer() == viewer_area and area.type in {'IMAGE_EDITOR', 'VIEW_3D'}),
         None,
     )
+
+
+def _viewer_area(window):
+    # Image-only tools must never run against a live 3D viewport.
+    area = _owned_viewer_area(window)
+    return area if area is not None and area.type == 'IMAGE_EDITOR' else None
 
 
 def _in_viewer(context):
@@ -87,7 +96,7 @@ def _in_viewer(context):
 
 
 def _has_viewer(context):
-    return any(_viewer_area(window) is not None for window in context.window_manager.windows)
+    return any(_owned_viewer_area(window) is not None for window in context.window_manager.windows)
 
 
 def _configure_viewer(window, area):
@@ -192,6 +201,7 @@ def _discard_removed_images():
 @persistent
 def _before_undo(_unused):
     global _undo_images,_opened_image
+    live_preview.stop()
     try:
         slots.sync_notes()
     except (OSError,ValueError,ReferenceError) as failure:
@@ -402,6 +412,9 @@ def _preferences(context):
 @persistent
 def _native_render_init(scene):
     global _native_render_scene, _native_viewer_opened
+    live_preview.stop()
+    if settings_rendering.owns_render(scene):
+        return
     try:
         slots.current()
     except (OSError,ValueError) as error:
@@ -423,6 +436,10 @@ def _monitor_viewer():
     context = bpy.context
     if context.window_manager is None:
         return 0.1
+    live_preview.tick()
+    if live_preview.active():
+        _viewer_size.title_info = 'Live EEVEE Preview'
+        _viewer_size.remember()
     if _check_restored_windows:
         _check_restored_windows = False
         _close_restored_viewers(context)
@@ -476,6 +493,7 @@ def _before_file_load(_filepath):
     global _native_render_scene, _native_viewer_opened, _viewer, _opened_image,_undo_images
     global _current_cleared
     global _tool_panel, _tool_sidebar
+    live_preview.stop()
     _tool_panel = _tool_sidebar = None
     _undo_images=None
     comparison.disable()
@@ -602,10 +620,11 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
         windows = context.window_manager.windows
         _recover_viewer(context)
         for window in windows:
-            area = _viewer_area(window)
+            area = _owned_viewer_area(window)
             if area is not None:
                 _viewer_size.focus()
-                pixel_inspector.start(window, area)
+                if area.type == 'IMAGE_EDITOR':
+                    pixel_inspector.start(window, area)
                 area.tag_redraw()
                 self.report({'INFO'}, "RenderView PRO is already open")
                 return {'FINISHED'}
@@ -675,6 +694,79 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _restore_live_image(window, area):
+    _configure_viewer(window, area)
+    _refresh_viewer()
+    slots.apply_visibility(area)
+    pixel_inspector.start(window, area)
+
+
+class RENDERVIEWPRO_OT_live_preview(bpy.types.Operator):
+    bl_idname = 'renderview_pro.live_preview'
+    bl_label = 'Live EEVEE Preview'
+    bl_description = 'Toggle a live EEVEE camera preview; return to Image Viewer for A/B, Keep and Save (Esc returns)'
+
+    @classmethod
+    def poll(cls, context):
+        return not bpy.app.background and (_in_viewer(context) or live_preview.active(context.window))
+
+    def execute(self, context):
+        if live_preview.active(context.window):
+            live_preview.stop()
+            return {'FINISHED'}
+        if bpy.app.is_job_running('RENDER') or settings_rendering.busy():
+            self.report({'WARNING'}, 'Wait for rendering to finish before opening Live EEVEE')
+            return {'CANCELLED'}
+        try:
+            _remember_view(context)
+            live_preview.start(context.window, context.area)
+            self.preview_state = live_preview._state
+        except (ValueError, RuntimeError, ReferenceError) as error:
+            self.report({'ERROR'}, str(error))
+            return {'CANCELLED'}
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def modal(self, context, event):
+        if live_preview._state is not self.preview_state:
+            return {'FINISHED'}
+        if (event.value == 'PRESS' and event.type == 'SPACE' and not event.is_repeat
+                and not any(getattr(event, key) for key in ('ctrl', 'alt', 'shift', 'oskey'))
+                and getattr(context, 'region_popup', None) is None):
+            bpy.ops.renderview_pro.preview_pause()
+            return {'RUNNING_MODAL'}
+        if event.value == 'PRESS' and event.type in {'ESC', 'F12'}:
+            live_preview.stop()
+            if event.type == 'F12':
+                bpy.ops.render.render('INVOKE_DEFAULT', animation=event.ctrl)
+            return {'FINISHED'}
+        return {'PASS_THROUGH'}
+
+
+class RENDERVIEWPRO_OT_preview_pause(bpy.types.Operator):
+    bl_idname = 'renderview_pro.preview_pause'
+    bl_label = 'Play/Pause Live EEVEE'
+    bl_description = 'Pause EEVEE on the current preview image, or resume live scene updates (Space)'
+
+    @classmethod
+    def poll(cls, context):
+        return live_preview.active(context.window) and context.area is not None and context.area.type == 'VIEW_3D'
+
+    def execute(self, context):
+        try:
+            live_preview.toggle_pause(context.area)
+        except (OSError, RuntimeError, ValueError) as error:
+            self.report({'ERROR'}, f'Could not pause the preview: {error}')
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+@persistent
+def _before_file_save(_filepath):
+    # The linked preview scene is temporary and must never enter saved files.
+    live_preview.stop()
+
+
 class RENDERVIEWPRO_OT_render(bpy.types.Operator):
     bl_idname = "renderview_pro.render"
     bl_label = "Render Image"
@@ -690,7 +782,11 @@ class RENDERVIEWPRO_OT_render(bpy.types.Operator):
         return True
 
     def execute(self, context):
+        live_preview.stop()
         window, scene = context.window, context.scene
+        if settings_rendering.busy():
+            self.report({'WARNING'}, 'Wait until the Render Settings queue finishes')
+            return {'CANCELLED'}
         if not _has_viewer(context):
             if bpy.ops.renderview_pro.open() != {'FINISHED'}:
                 return {'CANCELLED'}
@@ -894,6 +990,7 @@ class RENDERVIEWPRO_MT_render(bpy.types.Menu):
 
     def draw(self, context):
         self.layout.operator("renderview_pro.open", text="Open Viewer")
+        self.layout.operator("renderview_pro.open_render_settings", text="Open Render Settings")
         self.layout.operator("renderview_pro.render", text="Render in Viewer")
         self.layout.separator()
         preferences = _preferences(context)
@@ -1363,12 +1460,13 @@ class RENDERVIEWPRO_PT_render_settings(bpy.types.Panel):
 
     @classmethod
     def poll(cls, context):
-        return _in_viewer(context) and _tool_panel == 'SETTINGS'
+        return _in_viewer(context) and _tool_panel in {None, 'SETTINGS'}
 
     def draw(self, context):
         scene = context.scene
         render = scene.render
-        _draw_panel_heading(self.layout, self.bl_label)
+        _draw_panel_heading(self.layout, self.bl_label, closable=_tool_panel == 'SETTINGS')
+        self.layout.operator('renderview_pro.open_render_settings', text='Full Render Settings', icon='PREFERENCES')
         layout = self.layout.column()
         layout.use_property_split = True
         layout.use_property_decorate = False
@@ -1429,12 +1527,13 @@ class RENDERVIEWPRO_PT_image_info(bpy.types.Panel):
         slots.draw_storage(self.layout)
 
 
-def _draw_panel_heading(layout, title):
+def _draw_panel_heading(layout, title, *, closable=True):
     row = layout.row()
     row.label(text=title)
-    close = row.row()
-    close.alignment = 'RIGHT'
-    close.operator('renderview_pro.close_panel', text='Close', icon='X')
+    if closable:
+        close = row.row()
+        close.alignment = 'RIGHT'
+        close.operator('renderview_pro.close_panel', text='Close', icon='X')
     layout.separator(factor=.5)
 
 
@@ -1527,6 +1626,7 @@ def _draw_header(self, context):
         return
     self.layout.scale_x = 1.13
     self.layout.scale_y = 1.17
+    self.layout.operator('renderview_pro.live_preview', text='Live EEVEE', icon='SHADING_RENDERED')
     active = bpy.app.is_job_running('RENDER')
     row = self.layout.row(align=True)
     if active:
@@ -1591,8 +1691,9 @@ def _draw_header(self, context):
     row = self.layout.row(align=True)
     inspector = context.window_manager.renderview_pro_inspector
     row.prop(inspector, 'show_readout', text="", icon='EYEDROPPER', toggle=True)
-    row.operator('renderview_pro.toolbar', text='', icon='PREFERENCES',
-                 depress=_tool_panel == 'SETTINGS' and context.space_data.show_region_ui).action = 'SETTINGS'
+    settings_button = row.row(align=True)
+    settings_button.operator_context = 'INVOKE_DEFAULT'
+    settings_button.operator('renderview_pro.open_render_settings', text='', icon='PREFERENCES')
     row.operator('renderview_pro.toolbar', text='', icon='INFO',
                  depress=_tool_panel == 'INFO' and context.space_data.show_region_ui).action = 'INFO'
     if _viewer_size.handle is None and not inspector.show_readout:
@@ -1602,6 +1703,8 @@ def _draw_header(self, context):
 
 _CLASSES = (
     RENDERVIEWPRO_Preferences, RENDERVIEWPRO_OT_open, RENDERVIEWPRO_OT_render,
+    RENDERVIEWPRO_OT_live_preview,
+    RENDERVIEWPRO_OT_preview_pause,
     RENDERVIEWPRO_OT_fit, RENDERVIEWPRO_OT_actual_size, RENDERVIEWPRO_MT_settings,
     RENDERVIEWPRO_MT_render, RENDERVIEWPRO_MT_zoom, RENDERVIEWPRO_OT_channel, RENDERVIEWPRO_OT_open_image,
     RENDERVIEWPRO_OT_clear_current,
@@ -1627,6 +1730,7 @@ _handlers = (
     (bpy.app.handlers.load_pre, _before_file_load),
     (bpy.app.handlers.load_post, _after_file_load),
     (bpy.app.handlers.save_post, _after_file_save),
+    (bpy.app.handlers.save_pre, _before_file_save),
 )
 
 
@@ -1720,6 +1824,7 @@ def register():
     global _native_enabled, _check_restored_windows, _toolbar_icons, _region_draw_handle
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
+    render_settings.register()
     background.register(_in_viewer)
     comparison.register(_viewer_area,_current_source,_refresh_viewer)
     open_guard.register(_in_viewer,_current_source,_viewer_area)
@@ -1742,6 +1847,7 @@ def register():
     for name in ('save', 'fit','alpha'):
         _toolbar_icons.load(name, str(directory / f'{name}.png'), 'IMAGE')
     _install_viewer_header()
+    live_preview.register(_restore_live_image)
     addon = bpy.context.window_manager.keyconfigs.addon
     if addon is not None:
         keymap = addon.keymaps.new(name='Image', space_type='IMAGE_EDITOR')
@@ -1778,7 +1884,10 @@ def register():
 def unregister():
     global _viewer, _native_render_scene, _opened_image, _toolbar_icons
     global _current_cleared, _region_draw_handle, _tool_panel, _tool_sidebar
+    if not bpy.app.background:
+        live_preview.unregister()
     _tool_panel = _tool_sidebar = None
+    render_settings.unregister()
     region_render.clear()
     if _region_draw_handle is not None:
         bpy.types.SpaceImageEditor.draw_handler_remove(_region_draw_handle, 'WINDOW')

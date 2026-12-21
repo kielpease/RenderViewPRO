@@ -4,6 +4,8 @@ RenderView PRO is a Windows-first Blender extension for detached render inspecti
 
 For screenshots and an explanation of the two viewer options, open the [Render Viewer Settings guide](docs/render-viewer-settings.html) in a browser.
 
+Development checkpoint: **0.0.73 is an unapproved prototype**, saved for continued Live EEVEE work. The local development ZIP is `dist/renderview_pro-0.0.73.zip`; the approved stable version remains **0.0.69**. See the agenda for remaining validation before approval.
+
 ## Try the prototype
 
 1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `stable/renderview_pro-0.0.69.zip` and enable RenderView PRO if Blender leaves it disabled.
@@ -22,6 +24,14 @@ Opening twice reuses the existing editor. Render in Viewer reopens a closed view
 Use **RGB / R / G / B / A** in the viewer header to inspect channels with Blender's native display modes. **R**, **G**, **B**, and **A** select individual grayscale channels; selecting the same channel again returns to RGB. **C** returns to RGB directly. RGB includes alpha transparency. Channel inspection changes only the display, leaving original pixels intact. Shortcuts apply in the viewer; sidebar text fields retain their normal behavior.
 
 The background icon beside **A** opens a standard dropdown: Black (default), Checkerboard, White, Gray, and Custom. Choosing an option closes the dropdown. Custom shows a color swatch beside the button; click it to choose a color. The selection lasts for the Blender session and survives closing/reopening the viewer. Background colors apply only inside the render rectangle; the surrounding workspace keeps Blender's theme background. Exports retain their original pixels and alpha. Checkerboard uses Blender's native display. Custom backgrounds currently use viewport readback; large-window performance, HDR displays and unusual themes need further validation. Theme checker colors must be non-black for transparency coverage to be recovered.
+
+## Live EEVEE preview — development prototype 0.0.73
+
+Click **Live EEVEE** in the viewer to see the selected render camera update after object, lighting and material edits in the main Blender window. It uses a temporary linked scene with EEVEE, preserving the source render engine and camera. This preview is separate from a completed still render.
+
+Click **Pause** to freeze the displayed preview and stop EEVEE viewport rendering. Click **Play** to resume with the latest scene edits. **Space** toggles Play/Pause in live mode; in image mode it retains its A/B behavior. **Image Viewer** or **Esc** returns to the existing images, A/B and slots. Return to image mode to inspect pixels, Keep or export an image. Saving the project leaves live mode so its temporary scene is not saved.
+
+Validated on Blender 5.2.5 LTS with a Cycles source scene and an EEVEE preview. Toolbar Viewport Focus, undo/load transitions, advanced scene features and performance still need validation. This development prototype does not replace the approved stable build.
 
 ## Pixel inspection
 
