@@ -14,23 +14,24 @@ versioned GitHub Release asset has been published and verified.
 - Exact staged package: `stable/renderview_pro-0.0.73.zip`
 - Exact SHA-256: see `stable/SHA256SUMS`
 - Source repository: `https://github.com/kielpease/RenderViewPRO`
-- Source revision: use the stable release commit printed after the source commit is pushed
+- Source revision containing the approved package code: `6c312a2bf2438241a57d68ad9b6a1749cee02634`
+- SHA-256: `ea3f1cdd93e62ab33f137f6c81b72e0a1177b13e0016dfbda74bd44a0bba7539`
 - Owner approval: 2026-12-22; manual use reported by the owner
 - Repository validation: Windows, Blender 5.2.5 LTS (`5f2fd03c4701`); pass refresh through viewer and Render Settings, Cycles Cryptomatte data passes, EEVEE pass changes, per-scene size/zoom, and extension install/enable/uninstall
 
 ## Remaining BlenderStudioSetup steps
 
-1. Copy the exact stable ZIP into `BlenderStudioSetup/addons/`, replacing the
-   staged 0.0.71 package so only the current RenderView PRO version is staged.
-2. Validate the staged ZIP and confirm its SHA-256 matches `stable/SHA256SUMS`.
-3. Publish an immutable GitHub Release asset from the BlenderStudioSetup
+1. The staged 0.0.73 ZIP has been copied to the local BlenderStudioSetup
+   `addons/` folder; the staged 0.0.71 ZIP was removed and SHA-256 verified.
+   This staging change has not been committed or pushed there.
+2. Publish an immutable GitHub Release asset from the BlenderStudioSetup
    repository, using its established RenderView PRO release naming convention.
    Upload `renderview_pro-0.0.73.zip` and retain the returned asset URL.
-4. After the asset is available, update the RenderView PRO entry in
+3. After the asset is available, update the RenderView PRO entry in
    `manifest.json`: version, filename, download URL, SHA-256, source revision,
    actual release date, release notes, known limitations, and owner/manual-test
    approval record.
-5. Run the BlenderStudioSetup catalog validation, update its release readiness
+4. Run the BlenderStudioSetup catalog validation, update its release readiness
    and status documents, then commit and push that repository separately.
 
 Known limitations to carry into the catalog: Live Preview is EEVEE-only and its
@@ -38,5 +39,5 @@ exit image is an opaque window-sized 8-bit viewport capture without Render Resul
 pass metadata. Toolbar Viewport Focus compatibility, undo/load transitions,
 advanced scene features, performance, macOS/Linux and V-Ray remain unverified.
 
-Do not invent the source revision, release URL, or public release date. Fill those
-fields from the pushed source commit and the actual GitHub Release.
+Do not invent the release URL or public release date. Fill those fields from the
+actual GitHub Release.
