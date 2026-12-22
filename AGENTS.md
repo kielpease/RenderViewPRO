@@ -1,4 +1,16 @@
-﻿# Repository instructions
+# Primary checkout and retired Render Controls coverage
+
+Use this repository's primary checkout. No source imports from Toolbar/projects/
+or dependency on a standalone Render Controls installation is permitted. Preserve
+legacy scene-property migration compatibility; it is data compatibility, not an
+installation dependency. Tests ui_output_controls.py, window_settings_reload.py,
+and saved_settings_cleanup.py retain relevant retired-tool coverage. Run in an
+isolated factory-startup profile through Toolbar scripts/run_blender_check.py or
+equivalent documented isolation. Do not change approved stable ZIPs for test-only
+maintenance. Local preserved test artifacts remain ignored under
+dist/consolidation-preservation/retired-render-controls/.
+
+# Repository instructions
 
 - Follow RenderViewPRO_Project_Agenda.md and work within the milestone the user authorizes.
 - Verify Blender API behavior on the installed build before treating features as supported.

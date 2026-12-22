@@ -1,4 +1,4 @@
-"""Verify migration from a saved standalone Render Controls scene."""
+"""Verify saved legacy scene-data migration without a retired installation."""
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,49 +6,37 @@ from tempfile import TemporaryDirectory
 import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
-legacy_checkout = Path(sys.argv[sys.argv.index('--') + 1])
-sys.path[:0] = [str(ROOT), str(legacy_checkout)]
-
-import blender_render_controls as legacy
+sys.path.insert(0, str(ROOT))
 import renderview_pro as viewer
 from renderview_pro.render_settings.scene_settings import migrate
 
-legacy.register()
 scene = bpy.context.scene
-settings = scene.blender_render_controls
-settings.mode = 'CUSTOM'
-settings.frames = '1-4,8'
-settings.separator = 'DOT'
-settings.camera = scene.camera
-settings.use_material_override = True
-settings.override_material = bpy.data.materials.new('Legacy override')
+scene['blender_render_controls'] = {
+    'mode': 1, 'frames': '1-4,8', 'separator': 1,
+    'camera': scene.camera, 'use_material_override': True,
+    'override_material': bpy.data.materials.new('Legacy override'),
+}
 scene.render.image_settings.file_format = 'OPEN_EXR'
-
+(ROOT / 'dist').mkdir(exist_ok=True)
 with TemporaryDirectory(dir=ROOT / 'dist') as directory:
     path = str(Path(directory) / 'legacy-settings.blend')
     bpy.ops.wm.save_as_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
     viewer.register()
-    assert bpy.ops.blender_render_controls.open.get_rna_type()
-    assert bpy.ops.renderview_pro.open_render_settings.get_rna_type()
-    legacy.unregister()
-    bpy.ops.wm.open_mainfile(filepath=path)
     scene = bpy.context.scene
     assert not hasattr(bpy.types.Scene, 'blender_render_controls')
+    assert 'blender_render_controls' not in sys.modules
     migrated = migrate(scene)
-    assert migrated.mode == 'CUSTOM'
-    assert migrated.frames == '1-4,8'
-    assert migrated.separator == 'DOT'
-    assert migrated.camera == scene.camera
+    assert migrated.mode == 'CUSTOM' and migrated.frames == '1-4,8'
+    assert migrated.separator == 'DOT' and migrated.camera == scene.camera
     assert migrated.use_material_override
     assert migrated.override_material.name == 'Legacy override'
     assert scene.render.image_settings.file_format == 'OPEN_EXR'
     migrated.frames = '20-24'
     assert migrate(scene).frames == '20-24'
     bpy.ops.wm.save_as_mainfile(filepath=path)
-    bpy.ops.wm.open_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
     assert migrate(bpy.context.scene).frames == '20-24'
     viewer.unregister()
     assert not hasattr(bpy.types.Scene, 'renderview_pro_settings')
-
-print(f'PASS legacy data migration without provider, preservation and coexistence on Blender '
-      f'{bpy.app.version_string} {bpy.app.build_hash!r}')
+print('LEGACY_DATA_MIGRATION_PASSED', bpy.app.version_string, bpy.app.build_hash.decode())
