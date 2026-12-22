@@ -50,8 +50,7 @@ class PassCapture:
             source.layer = layer.name
             for socket in source.outputs:
                 if (socket.is_unavailable or not socket.enabled or socket.type not in _SOCKET_TYPES
-                        or socket.name in {'Alpha', 'Noisy Image', 'Vector'}
-                        or socket.name.startswith('Crypto')):
+                        or socket.name in {'Alpha', 'Noisy Image', 'Vector'}):
                     continue
                 if layer == layers[0] and socket.name == 'Image':
                     continue
@@ -146,8 +145,9 @@ class PassCapture:
                     raise ValueError('Pass buffer does not match the completed render')
                 image_info.attach(raw, {**dict(combined[image_info.INFO]), 'Type': 'Render pass',
                                          'View layer': layer, 'Pass': name})
-                raw.use_view_as_render = kind == 'RGBA'
-                if kind != 'RGBA':
+                is_cryptomatte = name.startswith('Crypto')
+                raw.use_view_as_render = kind == 'RGBA' and not is_cryptomatte
+                if kind != 'RGBA' or is_cryptomatte:
                     raw.colorspace_settings.name = 'Non-Color'
                 if name == 'Depth' and kind == 'VALUE':
                     preview = self.depth_preview(raw)

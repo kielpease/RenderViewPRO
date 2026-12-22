@@ -1,14 +1,34 @@
-# Changelog
+﻿# Changelog
+
+## 0.0.73 — Owner-approved stable release
+
+- Approved by the owner on December 22, 2026 after manual use. Development and stable ZIPs contain the same package.
+- Add an optional Live EEVEE camera viewport in the RenderView PRO window using a temporary scene with shared objects, lights and materials, while retaining the source render engine and camera.
+- Show one contextual Live Preview toolbar button only when the selected scene uses EEVEE. It uses EEVEE viewport samples; still-render samples remain independent.
+- Add one Exit Live View control. It captures only the camera viewport, closes live mode, and returns to the normal image toolbar without changing the scene's EEVEE engine. The capture is opaque 8-bit viewport output without Render Result passes. Increase the live camera frame zoom so it fills more of the viewer canvas.
+- Shorten the viewer toggle label to **Live**, add an image-buffer note beside Exit Live View, and reuse/restore an existing Render Settings window on repeated opens.
+- Give the Render Passes menu its own taller row in Render Settings and show pixel dimensions in Size Presets (for example, **Full HD 1920x1080**).
+- Add a viewer toolbar control beside the zoom percentage to resize the window around the current image and zoom, preserving room for its controls and reducing zoom if the image exceeds monitor bounds.
+- Fit now uses the full available image canvas, so resizing the window immediately after Fit keeps the image and frame dimensions in sync.
+- Refresh the pass catalog from the currently enabled render-layer sockets on every render, including Cycles Cryptomatte Object and Material buffers. Display Cryptomatte buffers as non-color data.
+- Route single-frame renders from Render Settings through the same viewer pass capture and completion lifecycle as viewer renders. Add a little separation between Render Passes and Output in the settings UI.
+- Store viewer window dimensions and zoom per scene. Scenes without a saved layout default to a 1920×1080 frame at 100% zoom, reduced when required by monitor bounds.
+- Play/Pause (Space in live mode) freezes the displayed preview and stops viewport rendering, then resumes with current scene edits. Image Viewer returns to the original images, A/B and slots. The preview itself is not a captured render or slot.
+- Disposable factory-startup validation passed on Blender 5.2.5 LTS (`5f2fd03c4701`): visible material, light and object updates; frozen pause and resumed edits; render-camera selection; unchanged Cycles source engine; image/slot/zoom round trips; save and window-close cleanup. The earlier black readings came from the GPU probe; final-window screenshots verify the displayed result.
+- Verified on Blender 5.2.5 LTS (`5f2fd03c4701`): viewer and Render Settings renders refresh pass captures, Cycles Cryptomatte Object/Material buffers are selectable as raw data, EEVEE pass toggles refresh, per-scene window layout restores, and a fresh scene defaults to a 1920×1080 frame at 100% where monitor space permits. Package install/enable/uninstall passed.
+- Known limitations: Live Preview is EEVEE-only; its exit image is an opaque window-sized 8-bit viewport capture without Render Result pass metadata. Toolbar Viewport Focus compatibility, undo/load transitions, advanced scene features, performance, macOS/Linux and V-Ray remain unverified.
+
+## 0.0.72
+
+- Base this development build on the supplied 0.0.71 archive, including its independent Render Settings window.
+- Separate the full-width Render Settings controls from Blender's Output Properties with additional space, a divider, and a labeled heading above the native Format panel. Sidebar layouts are unchanged.
+- Verified the native Properties host and sidebar in a disposable factory-startup profile on Blender 5.2.5 LTS (`5f2fd03c4701`), with Cycles selected.
 
 ## 0.0.71
 
 - Owner-approved stable release.
-- Open the independent Render Settings window directly from the viewer toolbar gear. Compact settings remain in the N sidebar.
-
-## 0.0.70
-
-- Add an independent Render Settings window with the ported Cycles/EEVEE controls, output presets, pass flags and frame queue. Open it from Blender's Render menu or the viewer's Render Settings.
-- Import saved standalone Render Controls scene settings into RenderView PRO while preserving the native scene output settings.
+- Add an independent Render Settings window for Cycles and EEVEE, including legacy scene-settings import and direct access from the viewer toolbar gear.
+- Keep the full settings queue writing its normal outputs; publishing the last successful queue frame to viewer A remained planned.
 
 ## 0.0.69
 
@@ -370,16 +390,3 @@
 - Prototype a detached Image Editor showing Blender's Render Result.
 - Add the RenderView PRO menu, scoped Fit operator, header status and sidebar.
 - Add Windows packaging and Blender integration probes for viewer lifecycle, native shortcuts, and Cycles and EEVEE render capture.
-
-
-
-
-
-
-
-
-
-
-
-
-

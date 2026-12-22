@@ -105,6 +105,13 @@ def _finish(message):
     _redraw()
 
 
+def _finish_viewer_frame(job):
+    """Complete the shared viewer buffer after a single-frame settings render."""
+    if job.get('capture_viewer'):
+        from .. import _finish_render
+        _finish_render()
+
+
 def _apply_material_override(job):
     material = job['override_material']
     if material is None:
@@ -141,6 +148,7 @@ def start(context):
         {'UNDERSCORE': '_', 'DOT': '.', 'NONE': ''}[settings.separator], scene.render.use_file_extension)
     _job = {'scene': scene, 'window': context.window, 'camera': camera,
             'frames': frames, 'index': 0, 'save': save_sequence,
+            'capture_viewer': settings.mode == 'SINGLE' and len(frames) == 1,
             'filepath': scene.render.filepath, 'original_camera': scene.camera,
             'output_template': template,
             'original_frame': scene.frame_current, 'subframe': scene.frame_subframe,
@@ -167,8 +175,10 @@ def _advance():
             if job['result'] is None:
                 return 0.2
             if job['result'] == 'CANCELLED':
+                _finish_viewer_frame(job)
                 _finish('Render cancelled; remaining frames skipped')
                 return None
+            _finish_viewer_frame(job)
             job['index'] += 1
             job['waiting'] = False
         if job['stop']:
@@ -198,6 +208,10 @@ def _advance():
         job['waiting'] = True
         _status = f'Rendering frame {frame} ({job["index"] + 1}/{len(job["frames"])}) — {camera.name}'
         _redraw()
+        if job['capture_viewer']:
+            from .. import render_session
+            render_session.session.start(scene)
+            render_session.session.prepare_passes(scene)
         area = max(window.screen.areas, key=lambda item: item.width * item.height)
         region = next(r for r in area.regions if r.type == 'WINDOW')
         with bpy.context.temp_override(window=window, area=area, region=region):
@@ -205,12 +219,15 @@ def _advance():
                                           write_still=job['save'], use_viewport=False,
                                           scene=scene.name)
         if 'CANCELLED' in result:
+            _finish_viewer_frame(job)
             _finish('Render could not start')
             return None
         if 'FINISHED' in result:
             job['result'] = 'COMPLETE'
         return 0.2
     except (RuntimeError, ValueError, ReferenceError) as error:
+        if _job is not None:
+            _finish_viewer_frame(_job)
         _finish(f'Render stopped: {error}')
         print('Blender Render Controls:', _status)
         return None

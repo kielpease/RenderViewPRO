@@ -69,6 +69,12 @@ class RENDERVIEWPRO_SETTINGS_PT_window(bpy.types.Panel):
         if entry['confirm_text']:
             layout.separator()
             layout.operator(f'{NAMESPACE}.apply_panel', text=entry['confirm_text'])
+        # This full-width Properties host precedes Blender's native Output panels.
+        layout.separator(factor=4.0)
+        layout.separator(type='LINE')
+        heading = layout.row()
+        heading.label(text='Blender Output Properties', icon='SCENE_DATA')
+        layout.separator(factor=1.5)
 
 
 RENDERVIEWPRO_SETTINGS_OT_apply_panel.__name__ = f'{PREFIX}_OT_apply_panel'

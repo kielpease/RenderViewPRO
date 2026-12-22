@@ -1,8 +1,17 @@
-# RenderView PRO 0.0.71
+# RenderView PRO 0.0.73
 
-The owner-approved stable extension is [renderview_pro-0.0.71.zip](renderview_pro-0.0.71.zip).
-Install from Disk in Blender Extensions. [Usage](../README.md) · [SHA256](SHA256SUMS).
+Owner-approved stable release, approved December 22, 2026.
 
-Validated on Windows with Blender 5.2.5 LTS. This release adds the independent Render Settings window for Cycles and EEVEE, with legacy scene-settings import and direct access from the viewer toolbar gear. The Settings queue writes its normal outputs. Publishing the last successful queue frame to viewer A is still planned.
+Install `renderview_pro-0.0.73.zip` in Blender Preferences → Get Extensions →
+Install from Disk. The exact package SHA-256 is in [SHA256SUMS](SHA256SUMS).
 
-See the [changelog](../CHANGELOG.md) and [ownership verification report](../docs/render-controls-ownership-verification.md) for release details and known limitations.
+Verified on Windows with Blender 5.2.5 LTS (`5f2fd03c4701`): RenderView and
+independent Render Settings, render/cancel, pass updates from both render
+buttons, Cycles Cryptomatte Object/Material data, EEVEE pass changes, per-scene
+window size and zoom, EEVEE live preview, and extension install/enable/uninstall.
+
+Known limitations: Live Preview is EEVEE-only; its exit image is an opaque,
+window-sized 8-bit viewport capture without Render Result pass metadata. Toolbar
+Viewport Focus compatibility, undo/load transitions, advanced scene features,
+performance, macOS/Linux and V-Ray remain unverified. See the [project README](../README.md)
+and [changelog](../CHANGELOG.md) for usage and full release notes.
