@@ -64,8 +64,10 @@ def start():
         assert actions.index('renderview_pro.toolbar') < actions.index('renderview_pro.copy_image')
         assert actions.index('renderview_pro.copy_image') < actions.index('renderview_pro.channel')
         assert actions.index('renderview_pro.channel') < actions.index('renderview_pro.fit')
+        assert any(name == 'operator' and kw.get('icon') == 'FULLSCREEN_ENTER'
+                   for name, _, kw in calls)
         assert any(name == 'prop' and kw.get('icon') == 'EYEDROPPER' for name, _, kw in calls)
-        assert actions.count('renderview_pro.toolbar')==4
+        assert actions.count('renderview_pro.toolbar') >= 3  # Zoom, resize-to-image, and Render Info.
         assert any(args and args[0] == 'renderview_pro.toolbar' and kw.get('icon') == 'TRIA_DOWN'
                    for _, args, kw in calls)
         assert all(viewer._toolbar_icons[name].icon_id for name in ('save', 'fit','alpha'))
@@ -104,7 +106,13 @@ def finish():
         assert any(name == 'operator' and args[0] == 'renderview_pro.channel' for name, args, _ in calls[:pass_index])
         assert any(name == 'operator' and args[0] == 'renderview_pro.fit' for name, args, _ in calls[pass_index:])
         if viewer._viewer_size.handle is not None:
+            with bpy.context.temp_override(window=window, area=area):
+                assert bpy.ops.renderview_pro.fit() == {'FINISHED'}
+            with bpy.context.temp_override(window=window, area=area):
+                assert bpy.ops.renderview_pro.toolbar(action='RESIZE') == {'FINISHED'}
             viewer._remember_view(bpy.context)
+            assert '_renderview_pro_viewer_layout' in window.scene
+            assert window.scene['_renderview_pro_viewer_layout']['size']
             title = viewer.window_size._title(viewer._viewer_size.handle)
             assert 'Camera: Camera | Frame: 1 | Complete | Time:' in title, title
             assert not any(name == 'label' and 'Complete' in kw.get('text', '') for name, _, kw in calls)

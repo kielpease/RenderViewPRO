@@ -1,9 +1,10 @@
-"""Optional rendered camera viewport; never replaces a captured image."""
+"""Optional EEVEE camera viewport; never replaces a captured image."""
 import bpy
 import gpu
 import numpy as np
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
+from uuid import uuid4
 from gpu_extras.batch import batch_for_shader
 
 from . import render_camera
@@ -12,6 +13,15 @@ _state = None
 _native_header = None
 _restore_image = None
 _draw_handle = None
+SUPPORTED_ENGINES = {'BLENDER_EEVEE'}
+
+
+def supports_engine(scene):
+    return scene is not None and scene.render.engine in SUPPORTED_ENGINES
+
+
+def engine_label(scene):
+    return 'EEVEE'
 
 
 def active(window=None):
@@ -20,6 +30,59 @@ def active(window=None):
 
 def paused():
     return active() and _state.get('paused', False)
+
+
+def _capture_pixels(area):
+    window = bpy.context.window
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    with TemporaryDirectory(prefix='renderview-preview-') as directory:
+        path = str(Path(directory) / 'capture.png')
+        with bpy.context.temp_override(window=window, area=area, region=region):
+            bpy.ops.screen.screenshot(filepath=path)
+        image = bpy.data.images.load(path, check_existing=False)
+        try:
+            image.colorspace_settings.name = 'Non-Color'
+            width, height = image.size
+            pixels = np.empty(width * height * 4, dtype=np.float32)
+            image.pixels.foreach_get(pixels)
+            pixels = pixels.reshape(height, width, 4)
+            # The screenshot covers the whole editor area. Blender reports the
+            # VIEW_3D WINDOW region over that full rect, so explicitly trim the
+            # header band using its screen-space lower edge.
+            header = next((r for r in area.regions if r.type == 'HEADER'), None)
+            content_height = min(region.height, header.y) if header is not None else region.height
+            content_height = max(1, content_height)
+            return (region.width, content_height), pixels[
+                region.y:region.y + content_height,
+                region.x:region.x + region.width].copy()
+        finally:
+            bpy.data.images.remove(image)
+
+
+def capture_image():
+    if not active():
+        raise RuntimeError('Live Preview is not active')
+    window = next((w for w in bpy.context.window_manager.windows
+                   if w.as_pointer() == _state['window']), None)
+    area = next((a for a in window.screen.areas if a.as_pointer() == _state['area']), None) if window else None
+    if area is None or area.type != 'VIEW_3D':
+        raise RuntimeError('Could not find the Live Preview canvas')
+    (width, height), pixels = _capture_pixels(area)
+    image = bpy.data.images.new('Live EEVEE Preview Capture', width=width, height=height, alpha=True)
+    try:
+        image.colorspace_settings.name = 'sRGB'
+        image.pixels.foreach_set(pixels.reshape(-1))
+        image.update()
+        capture_dir = Path(gettempdir()) / 'RenderView PRO' / 'Live Captures'
+        capture_dir.mkdir(parents=True, exist_ok=True)
+        image.filepath_raw = str(capture_dir / f'live-{uuid4().hex}.png')
+        image.file_format = 'PNG'
+        image.save()
+        image.pack()
+        return image
+    except Exception:
+        bpy.data.images.remove(image)
+        raise
 
 
 def toggle_pause(area):
@@ -31,25 +94,9 @@ def toggle_pause(area):
     else:
         # POST_PIXEL can expose EEVEE's overlay buffer instead of the composed
         # scene. Screenshot reads the finished window without a still render.
-        window = bpy.context.window
-        region = next(r for r in area.regions if r.type == 'WINDOW')
-        with TemporaryDirectory(prefix='renderview-preview-') as directory:
-            path = str(Path(directory) / 'paused.png')
-            with bpy.context.temp_override(window=window, area=area, region=region):
-                bpy.ops.screen.screenshot(filepath=path)
-            image = bpy.data.images.load(path, check_existing=False)
-            try:
-                image.colorspace_settings.name = 'Non-Color'
-                width, height = image.size
-                pixels = np.empty(width * height * 4, dtype=np.float32)
-                image.pixels.foreach_get(pixels)
-                pixels = pixels.reshape(height, width, 4)
-                _state['snapshot_pixels'] = pixels[
-                    region.y:region.y + region.height,
-                    region.x:region.x + region.width].copy()
-                _state['snapshot_size'] = (region.width, region.height)
-            finally:
-                bpy.data.images.remove(image)
+        size, pixels = _capture_pixels(area)
+        _state['snapshot_pixels'] = pixels
+        _state['snapshot_size'] = size
         _state['paused'] = True
         area.spaces.active.shading.type = 'SOLID'
     area.tag_redraw()
@@ -93,7 +140,7 @@ def _camera(source):
     settings = render_camera.controls_settings(source)
     camera = settings.camera if settings is not None and settings.camera is not None else source.camera
     if camera is None or camera.type != 'CAMERA' or source.objects.get(camera.name) != camera:
-        raise ValueError('Choose a render camera in this scene before opening Live EEVEE')
+        raise ValueError('Choose a render camera in this scene before opening Live Preview')
     return camera
 
 
@@ -111,6 +158,15 @@ def _sync(source, preview):
                 target.link(item)
     if preview.world != source.world:
         preview.world = source.world
+    if not supports_engine(source):
+        raise ValueError('Live Preview is available with EEVEE')
+    if preview.render.engine != source.render.engine:
+        preview.render.engine = source.render.engine
+    if source.render.engine == 'CYCLES':
+        if preview.cycles.preview_samples != source.cycles.preview_samples:
+            preview.cycles.preview_samples = source.cycles.preview_samples
+    elif preview.eevee.taa_samples != source.eevee.taa_samples:
+        preview.eevee.taa_samples = source.eevee.taa_samples
     camera = _camera(source)
     if preview.camera != camera:
         preview.camera = camera
@@ -133,13 +189,14 @@ def start(window, area):
     if active():
         return
     source = window.scene
+    if not supports_engine(source):
+        raise ValueError('Live Preview is available with EEVEE')
     _camera(source)
     preview = source.copy()
-    preview.name = 'RenderView PRO Live EEVEE (temporary)'
+    preview.name = 'RenderView PRO Live Preview (temporary)'
     _state = dict(window=window.as_pointer(), area=area.as_pointer(), source=source,
                   preview=preview, layer=window.view_layer.name)
     try:
-        preview.render.engine = 'BLENDER_EEVEE'
         camera = _sync(source, preview)
         window.scene = preview
         window.view_layer = preview.view_layers.get(_state['layer']) or preview.view_layers[0]
@@ -154,7 +211,9 @@ def start(window, area):
         space.camera = camera
         space.lock_camera = False
         space.region_3d.view_perspective = 'CAMERA'
-        space.region_3d.view_camera_zoom = 0
+        # The default camera zoom leaves a large margin around the render.
+        # Keep the frame's aspect ratio, but use most of the viewer canvas.
+        space.region_3d.view_camera_zoom = 24
         space.region_3d.view_camera_offset = (0, 0)
         space.shading.use_scene_world_render = True
         space.shading.use_scene_lights_render = True
@@ -167,7 +226,7 @@ def start(window, area):
 
 def stop():
     global _state
-    state, _state = _state, None
+    state = _state
     if state is None:
         return
     window = next((w for w in bpy.context.window_manager.windows
@@ -179,8 +238,15 @@ def stop():
         area = next((a for a in window.screen.areas if a.as_pointer() == state['area']), None)
         if area is not None:
             area.type = 'IMAGE_EDITOR'
+            _state = None
             _restore_image(window, area)
+            for region in area.regions:
+                region.tag_redraw()
             area.tag_redraw()
+        else:
+            _state = None
+    else:
+        _state = None
     bpy.data.scenes.remove(preview)
 
 
@@ -194,6 +260,9 @@ def tick():
         stop()
         return
     try:
+        if not supports_engine(_state['source']):
+            stop()
+            return
         if paused():
             return
         camera = _sync(_state['source'], _state['preview'])
@@ -202,22 +271,18 @@ def tick():
         if area.spaces.active.region_3d.view_perspective != 'CAMERA':
             area.spaces.active.region_3d.view_perspective = 'CAMERA'
     except (ValueError, ReferenceError) as error:
-        print(f'RenderView PRO Live EEVEE stopped: {error}')
+        print(f'RenderView PRO Live Preview stopped: {error}')
         stop()
 
 
 def _draw_header(self, context):
-    if not active(context.window) or context.area.as_pointer() != _state['area']:
+    if (not active(context.window) or context.area.as_pointer() != _state['area']
+            or context.area.type != 'VIEW_3D'):
         _native_header(self, context)
         return
     row = self.layout.row(align=True)
-    row.operator('renderview_pro.live_preview', text='Image Viewer', icon='IMAGE_DATA')
-    row.operator('renderview_pro.preview_pause', text='Play' if paused() else 'Pause',
-                 icon='PLAY' if paused() else 'PAUSE')
-    row.label(text='EEVEE Paused' if paused() else 'Live EEVEE Preview', icon='SHADING_RENDERED')
-    camera = context.space_data.camera
-    row.label(text=f'Camera: {camera.name if camera else "Unavailable"}')
-    self.layout.label(text='Preview only • Return to Image Viewer for A/B, Keep and Save')
+    row.operator('renderview_pro.capture_live_preview', text='Exit Live View', icon='IMAGE_DATA')
+    row.label(text='Live frame saved as image on exit', icon='INFO')
 
 
 def register(restore_image):

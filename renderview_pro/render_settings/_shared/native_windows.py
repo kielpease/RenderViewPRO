@@ -29,6 +29,10 @@ def _api():
     api.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
                                  ctypes.c_int, ctypes.c_int, wintypes.UINT)
     api.IsWindow.argtypes = (wintypes.HWND,)
+    api.IsIconic.argtypes = (wintypes.HWND,)
+    api.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+    api.BringWindowToTop.argtypes = (wintypes.HWND,)
+    api.SetForegroundWindow.argtypes = (wintypes.HWND,)
     api.GetWindowTextLengthW.argtypes = (wintypes.HWND,)
     api.GetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
     api.SetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPCWSTR)
@@ -86,6 +90,21 @@ def fit_client(handle: int, width: int, height: int) -> tuple[int, int] | None:
     return width, height
 
 
+def client_size(handle: int) -> tuple[int, int] | None:
+    """Return a process-owned frame's current client dimensions."""
+    api = _api()
+    if api is None or not handle or not api.IsWindow(handle):
+        return
+    pid = wintypes.DWORD()
+    api.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+    if pid.value != os.getpid():
+        raise ValueError('The panel window no longer belongs to this Blender process')
+    client = wintypes.RECT()
+    if not api.GetClientRect(handle, ctypes.byref(client)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return client.right - client.left, client.bottom - client.top
+
+
 def window_title(handle: int) -> str | None:
     """Read a process-owned frame title using the public Unicode Windows API."""
     api = _api()
@@ -108,3 +127,18 @@ def set_title(handle: int, title: str) -> None:
     api = _api()
     if not api.SetWindowTextW(handle, title):
         raise ctypes.WinError(ctypes.get_last_error())
+
+
+def restore_and_focus(handle: int) -> bool:
+    """Restore a minimized owned panel and request foreground activation."""
+    api = _api()
+    if api is None or not handle or not api.IsWindow(handle):
+        return False
+    pid = wintypes.DWORD()
+    api.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+    if pid.value != os.getpid():
+        raise ValueError('The panel window no longer belongs to this Blender process')
+    api.ShowWindow(handle, 9)  # SW_RESTORE also unminimizes the frame.
+    api.BringWindowToTop(handle)
+    api.SetForegroundWindow(handle)
+    return bool(api.IsWindow(handle) and not api.IsIconic(handle))

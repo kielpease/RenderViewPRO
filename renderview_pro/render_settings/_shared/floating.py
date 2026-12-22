@@ -32,6 +32,26 @@ def source_area_id(context):
     return str(entry['origin_area']) if entry else str(context.area.as_pointer())
 
 
+def focus_existing(operator, context):
+    """Reuse the one existing floating window for this operator."""
+    identifier = _operator_id(operator)
+    windows = {window.as_pointer(): window for window in context.window_manager.windows}
+    for key, entry in tuple(_windows.items()):
+        if entry.get('operator') != identifier or key in _closing:
+            continue
+        window = windows.get(key)
+        if window is None:
+            continue
+        native_handle = entry.get('native_handle', 0)
+        if native_handle:
+            try:
+                native_windows.restore_and_focus(native_handle)
+            except (OSError, ValueError) as error:
+                print(f'{NAMESPACE}: could not focus the existing panel: {error}')
+        return True
+    return False
+
+
 @contextmanager
 def invocation_context(context, area_id=None):
     """Resolve a panel's source window/screen/area; never substitute its canvas."""
@@ -71,6 +91,8 @@ def begin(operator, context):
     current = _windows.get(context.window.as_pointer()) if context.window else None
     if current and current['operator'] == identifier and current.pop('launching', False):
         return None
+    if focus_existing(identifier, context):
+        return {'FINISHED'}
     kwargs = operator.as_keywords(ignore=tuple(prop.identifier for prop in operator.rna_type.properties
                                               if prop.type == 'COLLECTION' or prop.identifier == 'rna_type'))
     # Passing untouched defaults can trigger update callbacks before invoke

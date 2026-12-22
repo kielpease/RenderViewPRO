@@ -57,7 +57,7 @@ def finish(result, error=None):
             print('LIVE DIAGNOSTICS', area.width, area.height, len(window.scene.objects),
                   area.spaces.active.region_3d.view_matrix[:], flush=True)
     report = dict(result=result, error=error, build=bpy.app.version_string,
-                  hash=bpy.app.build_hash.decode(), source_engine='CYCLES', preview_engine='BLENDER_EEVEE')
+                  hash=bpy.app.build_hash.decode(), source_engine='BLENDER_EEVEE', preview_engine='BLENDER_EEVEE')
     (ROOT / 'dist/live-preview-validation.json').write_text(json.dumps(report, indent=2))
     print(report, flush=True)
     viewer.unregister()
@@ -75,7 +75,7 @@ def step():
             viewer.register()
             bpy.context.preferences.view.use_save_prompt = False
             main, source = bpy.context.window, bpy.context.scene
-            source.render.engine = 'CYCLES'
+            source.render.engine = 'BLENDER_EEVEE'
             source.render.resolution_x = source.render.resolution_y = 128
             original_camera = source.camera
             camera = original_camera.copy()
@@ -119,8 +119,11 @@ def step():
             assert area.type == 'VIEW_3D'
             assert window.parent is None and window.screen.is_temporary
             assert window.scene.render.engine == 'BLENDER_EEVEE'
-            assert source.render.engine == 'CYCLES' and source.camera == original_camera
+            assert source.render.engine == 'BLENDER_EEVEE' and source.camera == original_camera
             assert area.spaces.active.camera == camera
+            with bpy.context.temp_override(window=window, area=area,
+                    region=next(r for r in area.regions if r.type == 'WINDOW')):
+                bpy.ops.screen.screenshot(filepath=str(ROOT / 'dist/live-preview-header.png'))
             red = sample
             assert red[0] > red[1] + 0.02, red
             diffuse.inputs['Color'].default_value = (0, 1, 0, 1)
@@ -153,8 +156,8 @@ def step():
             cube.location.x = 20
         elif stage == 11:
             assert np.allclose(sample, live_preview._state['test_frozen'], atol=.005), sample
-            window.event_simulate(type='SPACE', value='PRESS')
-            window.event_simulate(type='SPACE', value='RELEASE')
+            with bpy.context.temp_override(window=window, area=area):
+                assert bpy.ops.renderview_pro.preview_pause() == {'FINISHED'}
         elif stage == 12:
             assert not live_preview.paused() and area.spaces.active.shading.type == 'RENDERED'
             assert not window.screen.is_animation_playing
@@ -165,7 +168,22 @@ def step():
             assert slots._selected == selected and json.dumps(slots._store.data, sort_keys=True) == store
             assert list(image.pixels[:]) == image_pixels
             assert viewer._session.image == image
-            assert not any(s.name.startswith('RenderView PRO Live EEVEE') for s in bpy.data.scenes)
+            assert not any(s.name.startswith('RenderView PRO Live Preview') for s in bpy.data.scenes)
+            assert invoke() == {'RUNNING_MODAL'}
+            with bpy.context.temp_override(window=window, area=area):
+                assert bpy.ops.renderview_pro.capture_live_preview() == {'FINISHED'}
+            captured = viewer._current_source()
+            assert area.type == 'IMAGE_EDITOR' and captured is not None
+            assert captured.size[1] < area.height, captured.size
+            with bpy.context.temp_override(window=window, area=area,
+                    region=next(r for r in area.regions if r.type == 'WINDOW')):
+                bpy.ops.screen.screenshot(filepath=str(ROOT / 'dist/live-preview-exit-header.png'))
+            assert captured.get(image_info.INFO, {}).get('Type') == 'Live EEVEE viewport capture'
+            assert Path(bpy.path.abspath(captured.filepath)).is_file()
+            with bpy.context.temp_override(window=window, area=area):
+                assert bpy.ops.renderview_pro.keep('EXEC_DEFAULT') == {'FINISHED'}
+            selected = slots._selected
+            store = json.dumps(slots._store.data, sort_keys=True)
             # Repeated transitions preserve the native image editor's view and B.
             area.spaces.active.zoom_percentage = 75
             assert invoke() == {'RUNNING_MODAL'}
@@ -183,7 +201,18 @@ def step():
             assert len(bpy.data.scenes) == 1
             assert invoke() == {'RUNNING_MODAL'}
         elif stage == 7:
-            # Closing the preview cleans up without changing the main window.
+            # Switching the source scene back to Cycles exits live mode and restores the image toolbar.
+            source.render.engine = 'CYCLES'
+            live_preview.tick()
+            assert not live_preview.active() and area.type == 'IMAGE_EDITOR'
+            assert window.scene == source and viewer._viewer_area(window) == area
+            assert not live_preview.supports_engine(source)
+            source.render.engine = 'BLENDER_EEVEE'
+            assert live_preview.supports_engine(source)
+            source.render.engine = 'CYCLES'
+            assert sum(callback is viewer._draw_image_header
+                       for callback in bpy.types.IMAGE_HT_header.draw._draw_funcs) == 1
+            # Closing the restored viewer cleans up without changing the main window.
             with bpy.context.temp_override(window=window, area=area):
                 bpy.ops.wm.window_close()
         elif stage == 8:

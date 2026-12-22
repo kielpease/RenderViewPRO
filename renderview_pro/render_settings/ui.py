@@ -26,6 +26,10 @@ _SIZE_PRESETS = {
     'SQUARE': (1080, 1080),
     'PORTRAIT': (1080, 1920),
 }
+_SIZE_PRESET_NAMES = {
+    'HD': 'HD', 'FULL_HD': 'Full HD', 'QHD': 'QHD', 'UHD': '4K UHD',
+    'UHD_8K': '8K UHD', 'SQUARE': 'Square', 'PORTRAIT': 'Portrait',
+}
 
 
 class RENDERVIEWPRO_SETTINGS_OT_output_size(bpy.types.Operator):
@@ -34,8 +38,9 @@ class RENDERVIEWPRO_SETTINGS_OT_output_size(bpy.types.Operator):
     bl_options = {'UNDO'}
 
     preset: bpy.props.EnumProperty(items=tuple(
-        (key, label, f'{width} ? {height}') for (key, (width, height)), label in zip(
-            _SIZE_PRESETS.items(), ('HD', 'Full HD', 'QHD', '4K UHD', '8K UHD', 'Square', 'Portrait'))))
+        (key, f'{_SIZE_PRESET_NAMES[key]} {width}x{height}',
+         f'Set render resolution to {width}x{height}')
+        for key, (width, height) in _SIZE_PRESETS.items()))
 
     def execute(self, context):
         render = context.scene.render
@@ -162,7 +167,12 @@ class RENDERVIEWPRO_SETTINGS_OT_render_controls(bpy.types.Operator):
                 _prop_if(box, eevee, name)
         else:
             box.label(text='Select Cycles or EEVEE to show its controls')
-        layout.menu(RENDERVIEWPRO_SETTINGS_MT_passes.bl_idname, icon='RENDERLAYERS')
+        layout.separator(factor=1.2)
+        pass_row = layout.row()
+        pass_row.scale_y = 1.15
+        pass_row.menu(RENDERVIEWPRO_SETTINGS_MT_passes.bl_idname,
+                      text='Render Passes', icon='RENDERLAYERS')
+        layout.separator(factor=1.0)
         output = layout.box()
         output.label(text='Output')
         output.operator_menu_enum(RENDERVIEWPRO_SETTINGS_OT_output_size.bl_idname, 'preset',

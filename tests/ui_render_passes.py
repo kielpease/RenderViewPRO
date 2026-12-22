@@ -9,6 +9,7 @@ import bpy
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import renderview_pro as viewer
+from renderview_pro.render_settings import rendering as settings_rendering
 
 engine = sys.argv[sys.argv.index('--') + 1]
 deadline = time.monotonic() + 120
@@ -36,6 +37,13 @@ def native_render():
             assert bpy.ops.render.render('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
     finally:
         display.render_display_type = previous
+
+
+def settings_render():
+    source = next(item for item in bpy.context.window_manager.windows if item != window)
+    area = max(source.screen.areas, key=lambda item: item.width * item.height)
+    with bpy.context.temp_override(window=source, area=area):
+        assert bpy.ops.renderview_pro.start_render_queue() == {'FINISHED'}
 
 
 def start():
@@ -66,6 +74,8 @@ def check():
     try:
         session = viewer._session
         assert time.monotonic() < deadline, (stage, session.status)
+        if stage.startswith('settings_') and settings_rendering.busy():
+            return .1
         if session.scene is not None:
             return .1
         assert session.status == 'Complete', session.status
@@ -138,12 +148,43 @@ def check():
                 assert bpy.ops.renderview_pro.render_pass(index=names.index(('Second.Layer', 'Normal'))) == {'FINISHED'}
             normal, _ = viewer.pixel_inspector.source_image(area.spaces.active)
             assert normal.colorspace_settings.is_data and normal[viewer.image_info.INFO]['View layer'] == 'Second.Layer'
-            custom_tree = bpy.data.node_groups.new('User Compositor', 'CompositorNodeTree')
-            scene.compositing_node_group = custom_tree
-            custom_tree.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
-            source = custom_tree.nodes.new('CompositorNodeRLayers')
-            out = custom_tree.nodes.new('NodeGroupOutput')
-            custom_tree.links.new(source.outputs['Image'], out.inputs['Image'])
+            if engine == 'CYCLES':
+                scene.view_layers[0].use_pass_cryptomatte_object = True
+                scene.view_layers[0].use_pass_cryptomatte_material = True
+                settings_render()
+                stage = 'settings_crypto_enabled'
+            else:
+                scene.view_layers[0].use_pass_mist = True
+                settings_render()
+                stage = 'settings_pass_enabled'
+        elif stage == 'settings_crypto_enabled':
+            crypto = [(layer, name) for layer, name, _, _ in session.passes.outputs if name.startswith('CryptoObject')]
+            assert crypto, [(layer, name) for layer, name, _, _ in session.passes.outputs]
+            assert any(name.startswith('CryptoMaterial') for _, name, _, _ in session.passes.outputs)
+            assert all(Path(path).is_file() for layer, name, _, path in session.passes.outputs if name.startswith('CryptoObject'))
+            crypto_index = next(index for index, (_, name, _, _) in enumerate(session.passes.outputs)
+                                if name.startswith('CryptoObject'))
+            with bpy.context.temp_override(window=window, area=area, region=region):
+                assert bpy.ops.renderview_pro.render_pass(index=crypto_index) == {'FINISHED'}
+            crypto_image, _ = viewer.pixel_inspector.source_image(area.spaces.active)
+            assert crypto_image.colorspace_settings.is_data
+            scene.view_layers[0].use_pass_cryptomatte_object = False
+            scene.view_layers[0].use_pass_cryptomatte_material = False
+            render()
+            stage = 'crypto_disabled'
+        elif stage == 'settings_pass_enabled':
+            assert 'Mist' in {name for _, name, _, _ in session.passes.outputs}
+            scene.view_layers[0].use_pass_mist = False
+            render()
+            stage = 'settings_pass_disabled'
+        elif stage == 'settings_pass_disabled':
+            assert 'Mist' not in {name for _, name, _, _ in session.passes.outputs}
+            setup_custom_compositor()
+            render()
+            stage = 'compositor'
+        elif stage == 'crypto_disabled':
+            assert not any(name.startswith('CryptoObject') for _, name, _, _ in session.passes.outputs)
+            setup_custom_compositor()
             render()
             stage = 'compositor'
         else:
@@ -151,7 +192,9 @@ def check():
             finish(f'PASS {bpy.app.version_string} {bpy.app.build_hash!r} {engine}: '
                    f'unchanged Combined, raw Depth {depth:.6g} and mapped preview, actual layer/Normal selection, '
                    'Depth and Normal changed inside the region and matched exactly outside, '
-                   'disabled Normal marked stale, user compositor untouched.')
+                   'disabled Normal marked stale, pass catalog refresh after pass edits, '
+                   'Cryptomatte Object/Material capture and raw selection where Cycles supports it, '
+                   'user compositor untouched.')
             return None
         return .1
     except Exception:
@@ -177,6 +220,16 @@ def assert_patch(before, after):
             else:
                 assert before[i:i+4] == after[i:i+4], (x, y, before[i:i+4], after[i:i+4])
     assert changes > 0
+
+
+def setup_custom_compositor():
+    global custom_tree
+    custom_tree = bpy.data.node_groups.new('User Compositor', 'CompositorNodeTree')
+    scene.compositing_node_group = custom_tree
+    custom_tree.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    source = custom_tree.nodes.new('CompositorNodeRLayers')
+    out = custom_tree.nodes.new('NodeGroupOutput')
+    custom_tree.links.new(source.outputs['Image'], out.inputs['Image'])
 
 
 bpy.app.timers.register(start, first_interval=1)

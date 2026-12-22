@@ -1,12 +1,22 @@
 # Changelog
 
-## 0.0.73 — Live EEVEE prototype
+## 0.0.73 — Owner-approved stable release
 
-- Development checkpoint only; the user wants further work before approval. Stable remains 0.0.69.
+- Approved by the owner on December 22, 2026 after manual use. Development and stable ZIPs contain the same package.
 - Add an optional Live EEVEE camera viewport in the RenderView PRO window using a temporary scene with shared objects, lights and materials, while retaining the source render engine and camera.
-- Play/Pause (Space in live mode) freezes the displayed preview and stops EEVEE viewport rendering, then resumes with current scene edits. Image Viewer returns to the original images, A/B and slots. The preview itself is not a captured render or slot.
+- Show one contextual Live Preview toolbar button only when the selected scene uses EEVEE. It uses EEVEE viewport samples; still-render samples remain independent.
+- Add one Exit Live View control. It captures only the camera viewport, closes live mode, and returns to the normal image toolbar without changing the scene's EEVEE engine. The capture is opaque 8-bit viewport output without Render Result passes. Increase the live camera frame zoom so it fills more of the viewer canvas.
+- Shorten the viewer toggle label to **Live**, add an image-buffer note beside Exit Live View, and reuse/restore an existing Render Settings window on repeated opens.
+- Give the Render Passes menu its own taller row in Render Settings and show pixel dimensions in Size Presets (for example, **Full HD 1920x1080**).
+- Add a viewer toolbar control beside the zoom percentage to resize the window around the current image and zoom, preserving room for its controls and reducing zoom if the image exceeds monitor bounds.
+- Fit now uses the full available image canvas, so resizing the window immediately after Fit keeps the image and frame dimensions in sync.
+- Refresh the pass catalog from the currently enabled render-layer sockets on every render, including Cycles Cryptomatte Object and Material buffers. Display Cryptomatte buffers as non-color data.
+- Route single-frame renders from Render Settings through the same viewer pass capture and completion lifecycle as viewer renders. Add a little separation between Render Passes and Output in the settings UI.
+- Store viewer window dimensions and zoom per scene. Scenes without a saved layout default to a 1920×1080 frame at 100% zoom, reduced when required by monitor bounds.
+- Play/Pause (Space in live mode) freezes the displayed preview and stops viewport rendering, then resumes with current scene edits. Image Viewer returns to the original images, A/B and slots. The preview itself is not a captured render or slot.
 - Disposable factory-startup validation passed on Blender 5.2.5 LTS (`5f2fd03c4701`): visible material, light and object updates; frozen pause and resumed edits; render-camera selection; unchanged Cycles source engine; image/slot/zoom round trips; save and window-close cleanup. The earlier black readings came from the GPU probe; final-window screenshots verify the displayed result.
-- This is a development prototype. Toolbar Viewport Focus, undo/load transitions, advanced scene features and performance still need validation.
+- Verified on Blender 5.2.5 LTS (`5f2fd03c4701`): viewer and Render Settings renders refresh pass captures, Cycles Cryptomatte Object/Material buffers are selectable as raw data, EEVEE pass toggles refresh, per-scene window layout restores, and a fresh scene defaults to a 1920×1080 frame at 100% where monitor space permits. Package install/enable/uninstall passed.
+- Known limitations: Live Preview is EEVEE-only; its exit image is an opaque window-sized 8-bit viewport capture without Render Result pass metadata. Toolbar Viewport Focus compatibility, undo/load transitions, advanced scene features, performance, macOS/Linux and V-Ray remain unverified.
 
 ## 0.0.72
 
