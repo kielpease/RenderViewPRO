@@ -1,4 +1,19 @@
-# BlenderStudioSetup release handoff — RenderView PRO 0.0.73
+# Pending distribution handoff — RenderView PRO 0.0.74
+
+The owner approved 0.0.74 on December 29, 2026 for source/stable synchronization.
+The exact package is `stable/renderview_pro-0.0.74.zip`; SHA-256:
+`7f9194f62f51ad150108f858fa9b5f6d17246094773472be9f4de136917afe0e`.
+It contains render-window opening/focus, Ctrl+Enter, position/size persistence
+and corrected zoom defaults. Owner interaction checks plus isolated Blender
+5.2.5 LTS (`5f2fd03c4701`) window/render routes and install/uninstall passed.
+
+No new release tag, GitHub Release asset or BlenderStudioSetup manifest change
+was requested by `#STABLE`. The published installer catalog remains 0.0.73.
+Use a separately authorized release task to publish 0.0.74 and then update the
+consumer URL/hash/source revision. Do not invent an asset URL or release date.
+M5 work must stay separate and is not part of the approved 0.0.74 package.
+
+# Historical 0.0.73 distribution handoff
 
 The source add-on is owner-approved stable in this repository. BlenderStudioSetup
 is a separate distribution repository; do not change its stable manifest until the

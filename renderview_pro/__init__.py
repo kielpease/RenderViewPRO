@@ -281,17 +281,18 @@ def _remember_view(context):
         space = area.spaces.active
         if _viewer_size.scene_pointer != window.scene.as_pointer():
             _viewer_size.use_scene(window.scene)
+        if _viewer_size.pending_default_frame is not None:
+            width, height = _viewer_size.pending_default_frame
+            if _viewer_size.resize_to_frame(window, area, width, height,
+                                           fit_zoom=False, zoom=_viewer_size.pending_zoom or 100.0):
+                _viewer_size.pending_default_frame = None
         zoom = None
         if space.image is not None and (_session.image is not None or space.image.has_data):
             if _viewer_size.pending_zoom is not None:
-                if _set_zoom(window, area, _viewer_size.pending_zoom):
+                if _set_zoom(window, area, _viewer_size.pending_zoom / 100):
                     _viewer_size.pending_zoom = None
-                    if _viewer_size.pending_default_frame is not None:
-                        width, height = _viewer_size.pending_default_frame
-                        _viewer_size.pending_default_frame = None
-                        _viewer_size.resize_to_frame(window, area, width, height)
             elif space.zoom[0] > 0:
-                zoom = space.zoom[0]
+                zoom = space.zoom_percentage
         _viewer_size.title_info = _viewer_title_info(window.scene)
         _viewer_size.remember(zoom)
         return
@@ -476,19 +477,15 @@ def _monitor_viewer():
         _native_render_scene = None
         return 0.1
     if not _native_viewer_opened:
-        if _has_viewer(context):
-            _refresh_viewer()
-        else:
-            windows = context.window_manager.windows
-            window = next((window for window in windows
-                           if window.scene.as_pointer() == _native_render_scene),
-                          context.window or next(iter(windows), None))
-            if window is not None:
-                try:
-                    with context.temp_override(window=window, area=None, region=None):
-                        _native_viewer_opened = 'FINISHED' in bpy.ops.renderview_pro.open()
-                except RuntimeError as error:
-                    print(f"RenderView PRO could not open the viewer: {error}")
+        windows = context.window_manager.windows
+        window = next((window for window in windows
+                       if window.scene.as_pointer() == _native_render_scene),
+                      context.window or next(iter(windows), None))
+        if window is not None:
+            try:
+                _native_viewer_opened = _show_render_viewer(window)
+            except RuntimeError as error:
+                print(f"RenderView PRO could not open the viewer: {error}")
         if _has_viewer(context):
             _native_viewer_opened = True
     if not bpy.app.is_job_running('RENDER') and _session.outcome is not None:
@@ -632,6 +629,12 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
         for window in windows:
             area = _owned_viewer_area(window)
             if area is not None:
+                if window.scene != context.scene:
+                    live_preview.stop()
+                    _remember_view(context)
+                    window.scene = context.scene
+                    _viewer_size.use_scene(window.scene)
+                    _refresh_viewer()
                 _viewer_size.focus()
                 if area.type == 'IMAGE_EDITOR':
                     pixel_inspector.start(window, area)
@@ -702,6 +705,15 @@ class RENDERVIEWPRO_OT_open(bpy.types.Operator):
         slots.apply_visibility(area)
         pixel_inspector.start(window, area)
         return {'FINISHED'}
+
+
+def _show_render_viewer(source_window):
+    """Shared render-entry handoff: reuse one viewer and request foreground focus."""
+    if bpy.app.background:
+        return True
+    live_preview.stop()
+    with bpy.context.temp_override(window=source_window, area=None, region=None):
+        return 'FINISHED' in bpy.ops.renderview_pro.open()
 
 
 def _restore_live_image(window, area):
@@ -823,9 +835,8 @@ class RENDERVIEWPRO_OT_render(bpy.types.Operator):
         if settings_rendering.busy():
             self.report({'WARNING'}, 'Wait until the Render Settings queue finishes')
             return {'CANCELLED'}
-        if not _has_viewer(context):
-            if bpy.ops.renderview_pro.open() != {'FINISHED'}:
-                return {'CANCELLED'}
+        if not _show_render_viewer(window):
+            return {'CANCELLED'}
         if bpy.app.is_job_running('RENDER'):
             self.report({'INFO'}, "Showing the render already in progress")
             return {'FINISHED'}
@@ -1925,6 +1936,11 @@ def register():
         # Keep the binding discoverable/remappable in Blender preferences;
         # the existing viewer tracker handles native Home/playback conflicts.
         window_map = addon.keymaps.new(name='Window',space_type='EMPTY')
+        render_map = addon.keymaps.new(name='Screen', space_type='EMPTY')
+        for key in ('RET', 'NUMPAD_ENTER'):
+            item = render_map.keymap_items.new('renderview_pro.start_render_queue', key,
+                                              'PRESS', ctrl=True, head=True)
+            _keymap_items.append((render_map, item))
         for identifier,key in (('current','HOME'),('compare','SPACE'),('wipe','W')):
             item = window_map.keymap_items.new('renderview_pro.'+identifier,key,'PRESS',head=True)
             _keymap_items.append((window_map,item))

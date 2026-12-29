@@ -1,3 +1,53 @@
+# Current checkpoint — owner-approved 0.0.74, M5 panel next
+
+The owner confirmed Settings Render, physical Ctrl+Enter and the replacement
+custom Toolbar command `renderview_pro.start_render_queue`, then authorized
+`#STABLE`. Promote the unchanged tested 0.0.74 package into stable and integrate
+on main. No new release version, tag, GitHub Release or installer manifest change
+is authorized by this checkpoint. BlenderStudioSetup's published 0.0.73 remains
+unchanged until a separate release task.
+
+Blender 5.2.5 LTS (`5f2fd03c4701`), disposable profiles: per-scene layout checks,
+four actual EEVEE render routes, reuse/unminimize/reopen, saved position/size/50%
+zoom, independent scenes, large-frame 100% default, and ZIP install/uninstall
+passed. The owner supplies physical keyboard/focus acceptance. Automated tests
+invoke the registered shortcut operator and verify focus requests rather than
+require Windows to permit a timer-driven process to steal foreground focus.
+Older timeout notes below are historical, not current product failures.
+
+After stable synchronization, begin only the authorized M5 presentation slice:
+an independently collapsible/resizable Levels panel immediately left of Slots,
+hidden initially with remembered visibility/width, plus a viewer-scoped hotkey.
+Histogram, processing, A/B adjustment recipes and export are separate later work.
+Keep this M5 prototype on a development branch and out of stable.
+
+# Historical 0.0.74 preapproval test notes
+
+Uncommitted work on main changes Settings/viewer/native render entry points to
+open or focus one shared viewer, adds Ctrl+Enter/numpad Enter on Blender's Screen
+keymap, records normal window position per scene, and defaults fresh layouts to
+effective render dimensions at 100% zoom. Zoom persistence now uses percentages;
+common legacy ratio values are converted on read. Stable 0.0.73 and
+previous ZIPs remain untouched. The user requested an unapproved 0.0.74 test ZIP
+under dist for manual review, without committing or pushing. Built
+`dist/renderview_pro-0.0.74.zip` with Blender's extension CLI; package validation
+passed on Blender 5.2.5 LTS. This request explicitly permits packaging despite
+the GUI blocker. No additional runtime validation was claimed or performed.
+
+Blender 5.2.5 LTS (`5f2fd03c4701`), isolated factory startup: per-scene layout
+unit check passed. The focused EEVEE GUI check passed Settings auto-open, a normal
+render-sized window at 100%, and recording 50% zoom with explicit position/size.
+It then timed out at stage 4: Ctrl+Enter was present in the user Screen keymap,
+but simulated events did not start a second render. Keyboard dispatch remains
+unverified/failing; minimized-window focus, closed-window restoration, the direct
+viewer render route and large-frame/scene-switch checks were not reached.
+
+Resume with `tests/ui_render_window_launch.py`, `dist/render-window-launch.json`
+and its log. Diagnose the shortcut dispatch before claiming the whole
+launch/restore behavior is fixed. Stopped per the user's request to defer
+when issues occur. Earlier consolidation evidence below remains historical and
+does not validate these new production changes.
+
 # Consolidation validation cleared for stable integration
 
 Material Browser primary main is repaired at 0d48167 and matches the approved published 0.1.8 payload. No 0.1.9 release is needed or requested. Previously blocked combined registration/routing, three-tool GUI, scene-reload popups and actual Space-key companion focus checks now pass on Windows Blender 5.2.5 LTS build 5f2fd03c4701 in isolated profiles. Earlier successful checks were reused; no comprehensive suite rerun was needed.

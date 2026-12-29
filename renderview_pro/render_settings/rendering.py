@@ -208,16 +208,27 @@ def _advance():
         job['waiting'] = True
         _status = f'Rendering frame {frame} ({job["index"] + 1}/{len(job["frames"])}) — {camera.name}'
         _redraw()
+        from .. import _show_render_viewer, _refresh_viewer, render_session
+        if not job.get('viewer_opened'):
+            if not _show_render_viewer(window):
+                raise ValueError('Could not open the RenderView PRO frame buffer')
+            job['viewer_opened'] = True
         if job['capture_viewer']:
-            from .. import render_session
             render_session.session.start(scene)
             render_session.session.prepare_passes(scene)
+            _refresh_viewer()
         area = max(window.screen.areas, key=lambda item: item.width * item.height)
         region = next(r for r in area.regions if r.type == 'WINDOW')
-        with bpy.context.temp_override(window=window, area=area, region=region):
-            result = bpy.ops.render.render('INVOKE_DEFAULT', animation=False,
-                                          write_still=job['save'], use_viewport=False,
-                                          scene=scene.name)
+        view = bpy.context.preferences.view
+        previous_display = view.render_display_type
+        try:
+            view.render_display_type = 'NONE'
+            with bpy.context.temp_override(window=window, area=area, region=region):
+                result = bpy.ops.render.render('INVOKE_DEFAULT', animation=False,
+                                              write_still=job['save'], use_viewport=False,
+                                              scene=scene.name)
+        finally:
+            view.render_display_type = previous_display
         if 'CANCELLED' in result:
             _finish_viewer_frame(job)
             _finish('Render could not start')
@@ -259,7 +270,7 @@ def cleanup(*_args):
 class RENDERVIEWPRO_SETTINGS_OT_start(bpy.types.Operator):
     bl_idname = 'renderview_pro.start_render_queue'
     bl_label = 'Render'
-    bl_description = 'Render the selected frames using only the chosen camera'
+    bl_description = 'Render the selected frames and open or focus the frame buffer (Ctrl+Enter)'
 
     def execute(self, context):
         from ._shared import floating

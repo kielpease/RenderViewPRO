@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "renderview_pro"
-version = "0.0.73"
+version = "0.0.74"
 name = "RenderView PRO"
 tagline = "Detached render viewer with integrated settings"
 maintainer = "RenderView PRO contributors"

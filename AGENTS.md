@@ -17,7 +17,7 @@ dist/consolidation-preservation/retired-render-controls/.
 - Keep native render shortcuts intact while default-viewer substitution is unverified.
 - Use disposable factory-startup scenes for integration tests and record the tested engine and Blender build.
 - Build local test archives with Blender's extension CLI. Keep generated archives and logs under dist/.
-- Keep only the user-approved ZIP in the stable directory. The owner-approved version is 0.0.73. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
+- Keep only the user-approved ZIP in the stable directory. The owner-approved version is 0.0.74. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
 - Launch Blender builds and test processes from dist/ using absolute source and test paths. Blender on Windows can leave stray thumbnail directories in its working directory.
 
 
@@ -145,3 +145,9 @@ Update documentation when architectural or functional changes are introduced.
 - Version 0.0.73 is owner-approved stable. Keep the stable directory to its one approved ZIP and matching SHA-256 file.
 - Blender 5.2.5 LTS (5f2fd03c4701) checks include independent Render Settings, pass refresh from both render entry points, Cycles Cryptomatte Object/Material capture, EEVEE pass refresh, per-scene viewer sizing, live EEVEE updates, and ZIP install/uninstall.
 - Live Preview Toolbar Viewport Focus compatibility, undo/load transitions, advanced scene features, macOS/Linux and V-Ray remain unverified; preserve these as known limitations rather than broadening compatibility claims.
+
+## Stable checkpoint — December 29, 2026
+
+- Owner-approved 0.0.74 adds shared render-window opening/focus, Ctrl+Enter, saved per-scene position/size and consistent zoom, and render-sized 100% defaults. The owner confirmed Settings, Ctrl+Enter and the replacement custom command `renderview_pro.start_render_queue`.
+- Isolated Blender 5.2.5 LTS (`5f2fd03c4701`) layout, actual EEVEE render/window restoration and package install/uninstall checks passed. Physical keyboard/focus is covered by owner validation; Windows may deny timer-driven foreground stealing.
+- M5 panel presentation is authorized next. Keep new M5 development separate from this approved package; histogram and Levels processing are not included in the initial panel-only slice.

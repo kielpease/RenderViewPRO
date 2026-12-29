@@ -1,5 +1,5 @@
 # RenderView PRO — Project Agenda
-Planning baseline • December 10, 2026 • M4 core accepted • 0.0.73 stable • M5 Levels next
+Planning baseline • December 10, 2026 • M4 core accepted • 0.0.74 stable • M5 panel presentation authorized
 Target: user's Blender 5.2.5 installations, Windows first; Cycles first, EEVEE validation, V-Ray capability-dependent.
 
 Checkpoint — December 22, 2026: owner-approved stable release 0.0.73. Blender 5.2.5 LTS (`5f2fd03c4701`) checks passed for pass refresh through viewer and Render Settings, Cycles Cryptomatte data passes, EEVEE pass changes, per-scene viewer size/zoom, and package install/uninstall. Known platform and live-preview limitations remain documented below; proceed to M5 work when authorized.
@@ -36,6 +36,7 @@ Exit: working proof of concept in actual Blender; architecture decision record a
 - [ ] Resizable detached window; single compact icon-first toolbar, small text dropdowns, single bottom status bar. Match Blender theme; 30–36 px toolbar, 22–26 px status (logical guidance, respect UI scale). Overflow menu rather than wrapped toolbar. Build 0.0.17 removes native Image Editor header controls from the owned viewer, as requested by the user; normal editors and disable restoration verified on Blender 5.2.5 LTS (`5f2fd03c4701`). Dedicated bottom status and overflow layout remain open.
 - [ ] Render/Stop, live progress where available, camera selection and Render Properties popup using native controls when possible.
 - [ ] Render menu integration with persistent global default-viewer toggle; reuse window; restore window size, location and monitor when supported. Optional Blender Toolbar operator.
+  - December 29: owner approved 0.0.74 after Settings, physical Ctrl+Enter and custom Toolbar testing, and authorized stable synchronization. Isolated Blender 5.2.5 LTS tests passed render-window opening, reuse/unminimize/reopen, saved geometry/zoom, render-sized 100% defaults, scene independence and ZIP installation. Windows retains foreground-stealing control; the synthetic keyboard limitation is covered by owner testing. M5 panel presentation is authorized next, separately from stable.
 - [ ] Fit, 1:1, percentage dropdown, cursor-centered zoom, middle-mouse pan, Reset View.
 - [ ] State: empty, rendering, complete, cancelled, failed; clear status and errors; old complete image survives failed render.
 Exit: F12 through viewer and F11 behave as configured, cancel works, no duplicate windows; disable/uninstall restores original shortcuts and menu.

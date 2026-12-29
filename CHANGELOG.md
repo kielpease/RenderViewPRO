@@ -1,3 +1,9 @@
+## 0.0.74 — owner-approved stable
+
+- Share viewer opening/focus across render entry points; add Ctrl+Enter/numpad Enter; remember per-scene window position and use effective render dimensions at 100% for fresh layouts. Correct mixed ratio/percentage zoom persistence.
+- Owner approved after manual Settings, physical Ctrl+Enter and custom Toolbar command testing. The supported custom command is `renderview_pro.start_render_queue`.
+- Blender 5.2.5 LTS (`5f2fd03c4701`) isolated layout, four actual EEVEE render routes, window reuse/unminimize/reopen, saved position/size/50% zoom, large-frame 100% defaults, independent scenes and package install/uninstall checks passed. Synthetic cross-window key delivery is not used as evidence of physical keyboard behavior; Windows foreground-stealing restrictions still apply.
+
 ## Unreleased development consolidation
 
 - Resolve primary source checkouts and retire standalone Render Controls build/test dependencies; preserve relevant rendering coverage in RenderView PRO. No software release or version change.
