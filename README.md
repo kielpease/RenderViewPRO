@@ -6,6 +6,8 @@ For screenshots and an explanation of the two viewer options, open the [Render V
 
 Stable package: **0.0.82**, owner-approved December 29, 2026, with exact-ZIP manual testing confirmed. Install `stable/renderview_pro-0.0.82.zip`; its identical tested build is under `dist/`. See the agenda and changelog for validation and known limitations.
 
+Downloads: [RenderViewPRO release](https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82) or [BlenderStudioSetup release](https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.82). Both carry the identical approved ZIP and checksums.
+
 ## Install the stable release
 
 Stable **0.0.82** adds non-destructive Levels controls. In the image viewer, press **L** or click the histogram icon beside Pixel Inspector. Levels docks immediately left of Slots and works independently: drag its left edge to resize, click its header chevron to fold the body, or use ×/L to hide it. Visibility, collapsed state, width and histogram choices are remembered. These controls are included in stable 0.0.82.

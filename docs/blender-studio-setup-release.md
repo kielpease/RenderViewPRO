@@ -1,19 +1,23 @@
-# RenderView PRO 0.0.82 release handoff
+# RenderView PRO 0.0.82 - published and verified
 
-Owner authorized #RELEASE to both RenderViewPRO and BlenderStudioSetup and
-confirmed manual testing of the exact approved 0.0.82 ZIP. Its SHA-256 is
- d7748570f4bbea8557a48821ebdcc392b14f0bd9a21ae9c7026ea4fa2b18ee12.
-Source tag: v0.0.82. Central tag: renderview-pro-v0.0.82.
+Source release: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82
+Source publication: 2026-12-29T21:53:12Z
+Central release: https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.82
+Central publication: 2026-12-29T21:53:16Z
+Source revision/tag: 5b086f68e2977b0549a72044a1eed0fca6b31347 / v0.0.82
+Central catalog commit: b6b13629ade7d5c4c58cf1ae9908006d2af4bda7
+ZIP SHA-256: d7748570f4bbea8557a48821ebdcc392b14f0bd9a21ae9c7026ea4fa2b18ee12
 
-Use the unchanged stable ZIP; do not rebuild or bump the version. Publish assets,
-verify public downloaded checksums, then update only the central RenderViewPRO
-manifest entry with actual URL/date and the stable source commit. Previous
-central assets remain available; other catalog tools are outside this release.
+Owner confirmed testing the exact ZIP and authorized both destinations. Both
+public downloads and SHA256SUMS assets matched before updating the catalog. The
+public central manifest now identifies 0.0.82, the verified asset URL/hash and
+stable source revision. Registry/catalog/package validators passed. Other five
+catalog records and all previous versioned release assets remain unchanged.
+No add-on payload rebuild or version increment was performed.
 
-Known limits and validation are in stable/README.md, CHANGELOG.md and the agent
-handoff. M6 format expansion and optional durable recipes are not included.
-Final publication verification is recorded in the agent handoff and central
-release record after the assets are published.
+Manual test date is not recorded; approval was confirmed on 2026-12-29. Automated
+validation and known limits are in stable/README.md and the central release record
+at docs/renderview_pro_0.0.82_release.md. M6 formats remain planned, not included.
 
 # Historical 0.0.74/0.0.73 handoff
 

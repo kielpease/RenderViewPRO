@@ -1,4 +1,4 @@
-# Stable/release 0.0.82 - validation cleared
+# Released 0.0.82 - 2026-12-29
 
 Owner authorized #STABLE/#RELEASE, selected both RenderViewPRO and
 BlenderStudioSetup publication, and confirmed manual testing of the exact ZIP.
@@ -21,14 +21,21 @@ wipe/region affordances; current PNG is 8-bit and EXR 32-bit float. M6 JPG/WEBP/
 TIFF/16-bit PNG remain planning only. Independent A/B is deferred to M7; editable
 recipe persistence/metadata to optional M8. Source remains independent of Toolbar.
 
-Publication must use immutable tags/assets in both repositories, verify public
-checksums, then update only the RenderViewPRO central catalog entry. Other suite
-packages and production profiles remain untouched. User exposure4_01.exr and
-exposure4_02.exr are preserved/untracked and excluded from release commits.
-Historical 0.0.74 ZIP is preserved in dist and Git history; central prior version
-assets remain for rollback. Record final publication URLs/SHA verification here
-after publication. Large-image performance, unusual OCIO, macOS/Linux and V-Ray
-remain known limitations; see docs/levels-processing.md and release notes.
+Published and publicly verified:
+- Source: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82 (2026-12-29T21:53:12Z).
+- Central: https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.82 (2026-12-29T21:53:16Z).
+- Source package revision: 5b086f68e2977b0549a72044a1eed0fca6b31347 (v0.0.82).
+- Central main verified at b6b13629ade7d5c4c58cf1ae9908006d2af4bda7.
+
+Both public ZIP/checksum downloads match the approved SHA. The central public
+manifest matches version, source revision, asset URL and checksum; its registry,
+catalog and package validators passed. Other five tool records and previous
+published versions are unchanged. Source feature/m5-levels-panel was pushed and
+fast-forwarded into main; subsequent source changes only document publication.
+Fetch/compare final source main before completion. No production installations
+were modified. User exposure4_01.exr and exposure4_02.exr remain untracked/local
+and were deliberately excluded; all intended development/release files are saved.
+M6 export-format expansion remains the next authorized plan, not shipped code.
 
 # Save Displayed baseline, 0.0.81
 

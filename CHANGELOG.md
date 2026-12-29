@@ -1,5 +1,7 @@
 ## 0.0.82 - owner-approved stable (2026-12-29)
 
+- Published verified assets in both [RenderViewPRO](https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82) and [BlenderStudioSetup](https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.82); central catalog points to the identical approved ZIP and source revision. Prior releases remain available for rollback.
+
 - Owner approved the exact 0.0.82 ZIP for stable/release and confirmed manual testing. Includes the M5 Levels/histogram and Save Displayed work described in 0.0.75-0.0.81 below, plus wipe/region polish. M6 formats are planned, not included.
 - Release validation cleared the prior region-render blocker: the old test window was too small for its 800% zoom gestures. Fix only the test canvas and add an in-bounds event guard; actual EEVEE and Cycles render/cancel/patch preservation checks pass. The approved add-on ZIP remains byte-identical.
 
