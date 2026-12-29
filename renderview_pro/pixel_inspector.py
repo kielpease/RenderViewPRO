@@ -99,6 +99,10 @@ def source_image(space):
     image = space.image
     if image is None:
         return None, 'No image — hover a completed render to inspect pixels'
+    if source_name := image.get('renderview_levels_source'):
+        image = bpy.data.images.get(source_name)
+        if image is None:
+            return None, 'Original Levels source is unavailable'
     if raw_name := image.get('renderview_raw_pass'):
         image = bpy.data.images.get(raw_name)
         if image is None:
@@ -202,7 +206,8 @@ def current_state(context):
     elif 'raw' in state:
         # A last sample must follow current view settings, even if the pointer
         # has moved into another Blender window to change color management.
-        display, reason = pixel_values.display_rgba(image, context.window.scene, state['raw'],
+        from . import levels_adjustments
+        display, reason, adjusted = levels_adjustments.inspect_pixel(image, context.window.scene, state['raw'],
             render_view=True if state.get('side')!='B' and context.area.spaces.active.image.type == 'RENDER_RESULT' else None)
         if display != state.get('display'):
             state['display'] = display
@@ -210,6 +215,7 @@ def current_state(context):
             if display is not None:
                 context.window_manager.renderview_pro_inspector.swatch = (*pixel_values.swatch_rgb(display), 1.0)
         state['reason'] = reason
+        state['adjusted'] = adjusted
     return state
 
 
@@ -254,9 +260,11 @@ def update_sample(window, area, x, y):
         state.clear()
         state['message'] = 'Pixel buffer unavailable'
         return
-    display, reason = pixel_values.display_rgba(image, window.scene, raw,
+    from . import levels_adjustments
+    display, reason, adjusted = levels_adjustments.inspect_pixel(image, window.scene, raw,
         render_view=True if side!='B' and area.spaces.active.image.type == 'RENDER_RESULT' else None)
     state.update(image=image.as_pointer(), side=side,position=position, raw=raw, display=display,
+        adjusted=adjusted,
         hex=pixel_values.hex_rgba(display), reason=reason, last=False,
         format='float/HDR' if image.is_float and any(v < 0 or v > 1 for v in raw[:3]) else 'float' if image.is_float else '8-bit',
         data=image.colorspace_settings.is_data, alpha=image.alpha_mode, message='',
@@ -333,7 +341,10 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
             if action:
                 tracker['pointer']=None
                 tracker['cursor_suspended']=True
-                _set_cursor(tracker,False,'MOVE_X' if action=='RESIZE' else None)
+                cursor = {'RESIZE':'MOVE_X','RESIZE_Y':'MOVE_Y',
+                          'REGION_MOVE':'SCROLL_XY','REGION_CORNER':'CROSSHAIR'}.get(action)
+                tracker['tool_cursor'] = cursor is not None
+                _set_cursor(tracker, False, cursor)
                 return {'RUNNING_MODAL'}
             if (event.type == 'RIGHTMOUSE' and event.value in {'PRESS', 'DOUBLE_CLICK'}
                     and not any(getattr(event, key) for key in ('shift', 'ctrl', 'alt', 'oskey'))):
@@ -346,7 +357,9 @@ class RENDERVIEWPRO_OT_inspect(bpy.types.Operator):
                     _sync_cursor(self.key)
                     area.tag_redraw()
                     return {'RUNNING_MODAL'}
-            if tracker.get('cursor_shape')=='MOVE_X':
+            if event.type == 'TIMER' and tracker.get('tool_cursor'):
+                return {'RUNNING_MODAL'}
+            if tracker.pop('tool_cursor', False) or tracker.get('cursor_shape') == 'MOVE_X':
                 _set_cursor(tracker,False)
             if event.type == 'WINDEACTIVATE':
                 tracker.pop('fit_click', None)
@@ -421,14 +434,15 @@ class RENDERVIEWPRO_PT_inspector(bpy.types.Panel):
             layout.label(text='Grayscale preview maps nearer pixels to lighter values')
             return
         raw_label = 'Data' if state['data'] else 'Raw linear' if state['format'].startswith('float') else 'Raw encoded'
-        layout.label(text=f'{raw_label} RGBA:')
+        layout.label(text=('Original ' if state.get('adjusted') is not None else '') + f'{raw_label} RGBA:')
         grid = layout.grid_flow(row_major=True, columns=2, even_columns=True)
         for channel, value in zip('RGBA', state['raw']):
             grid.label(text=f'{channel}: {value:.5g}')
         if state['display'] is None:
             layout.label(text=state['reason'])
         else:
-            layout.label(text='Display sRGB RGBA (straight):')
+            layout.label(text='Display + Levels sRGB RGBA (straight):' if state.get('adjusted') is not None
+                         else 'Display sRGB RGBA (straight):')
             grid = layout.grid_flow(row_major=True, columns=2, even_columns=True)
             for channel, value in zip('RGBA', state['display']):
                 grid.label(text=f'{channel}: {value:.5g}')
@@ -462,14 +476,14 @@ def draw():
         position = ('Last  ' if state.get('last') else '') + f"X: {state['position'][0]}  Y: {state['position'][1]}"
         if state.get('side'):
             position=state['side']+'  |  '+position
-        raw = f'{label} RGBA    ' + pixel_values.format_rgba(state['raw'])
+        raw = ('Original ' if state.get('adjusted') is not None else '') + f'{label} RGBA    ' + pixel_values.format_rgba(state['raw'])
         display = state['display']
         if state.get('scalar_pass'):
             groups = [position, f"Raw {state['scalar_pass']}  {state['raw'][0]:.6g}"]
         elif display is None:
             groups = [position, state['reason'], raw]
         else:
-            groups = [position, 'Display RGBA  ' + pixel_values.format_rgba(display),
+            groups = [position, ('Display + Levels RGBA  ' if state.get('adjusted') is not None else 'Display RGBA  ') + pixel_values.format_rgba(display),
                       'HSV  ' + pixel_values.format_hsv(display), raw]
             swatch = pixel_values.swatch_rgb(display)
     else:

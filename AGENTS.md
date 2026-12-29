@@ -17,7 +17,7 @@ dist/consolidation-preservation/retired-render-controls/.
 - Keep native render shortcuts intact while default-viewer substitution is unverified.
 - Use disposable factory-startup scenes for integration tests and record the tested engine and Blender build.
 - Build local test archives with Blender's extension CLI. Keep generated archives and logs under dist/.
-- Keep only the user-approved ZIP in the stable directory. The owner-approved version is 0.0.74. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
+- Keep only the user-approved ZIP in the stable directory. The owner-approved version is 0.0.82. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
 - Launch Blender builds and test processes from dist/ using absolute source and test paths. Blender on Windows can leave stray thumbnail directories in its working directory.
 
 
@@ -151,3 +151,16 @@ Update documentation when architectural or functional changes are introduced.
 - Owner-approved 0.0.74 adds shared render-window opening/focus, Ctrl+Enter, saved per-scene position/size and consistent zoom, and render-sized 100% defaults. The owner confirmed Settings, Ctrl+Enter and the replacement custom command `renderview_pro.start_render_queue`.
 - Isolated Blender 5.2.5 LTS (`5f2fd03c4701`) layout, actual EEVEE render/window restoration and package install/uninstall checks passed. Physical keyboard/focus is covered by owner validation; Windows may deny timer-driven foreground stealing.
 - M5 panel presentation is authorized next. Keep new M5 development separate from this approved package; histogram and Levels processing are not included in the initial panel-only slice.
+
+## Stable checkpoint - December 29, 2026, M5 / 0.0.82
+
+- Owner authorized #STABLE/#RELEASE for exact ZIP 0.0.82 and confirmed testing it.
+- Stable main includes Levels/histogram, linked A/B previews, Save Displayed and
+  wipe/region handle polish. Keep stable to its one approved ZIP and checksum.
+- EEVEE/Cycles region regression failure was a test-canvas size assumption; fixed
+  only the test layout and coordinate guard. Both actual-render checks now pass.
+- M6 format expansion remains planning: current PNG is 8-bit; EXR is 32-bit float.
+  Recipe persistence/metadata are optional M8; independent A/B remains future M7.
+- Release destination is both this repository and BlenderStudioSetup. Publish
+  immutable versioned assets, verify public hashes, then update the central
+  catalog. Do not change unrelated suite packages or production installations.

@@ -31,6 +31,11 @@ def _processor(config_id, input_space, display, view, look, exposure, gamma):
     return pipeline.getProcessor(config).getDefaultCPUProcessor()
 
 
+def uses_render_view(image):
+    # Match Blender's Image Editor: GENERATED buffers ignore View as Render.
+    return image.use_view_as_render and getattr(image, 'source', 'FILE') != 'GENERATED'
+
+
 def display_rgba(image, scene, raw, render_view=None):
     """Return straight display RGBA, or an explicit unsupported-setting reason.
 
@@ -42,7 +47,7 @@ def display_rgba(image, scene, raw, render_view=None):
         return None, 'Data image: display color and HEX are not applicable'
     if not all(isfinite(v) for v in raw):
         return None, 'Non-finite source values'
-    use_render = image.use_view_as_render if render_view is None else render_view
+    use_render = uses_render_view(image) if render_view is None else render_view
     view = scene.view_settings
     if use_render and (view.use_curve_mapping or view.use_white_balance):
         return None, 'Display unavailable with custom curves or white balance; use native sampler'

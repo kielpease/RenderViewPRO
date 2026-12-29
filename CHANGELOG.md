@@ -1,3 +1,64 @@
+## 0.0.82 - owner-approved stable (2026-12-29)
+
+- Owner approved the exact 0.0.82 ZIP for stable/release and confirmed manual testing. Includes the M5 Levels/histogram and Save Displayed work described in 0.0.75-0.0.81 below, plus wipe/region polish. M6 formats are planned, not included.
+- Release validation cleared the prior region-render blocker: the old test window was too small for its 800% zoom gestures. Fix only the test canvas and add an in-bounds event guard; actual EEVEE and Cycles render/cancel/patch preservation checks pass. The approved add-on ZIP remains byte-identical.
+
+
+- Agenda only: add M6 export-format expansion (JPG, WEBP, TIFF; PNG/TIFF 16-bit defaults; retain EXR 32-bit float). Installed API depths verified; no implementation/version/build change yet.
+
+- Add a three-dash grip inside vertical and horizontal wipe handles.
+- Make the existing render-region edge-resize interaction discoverable with four midpoint handles, high-DPI-scaled hit targets and directional resize cursors. Preserve corner resizing, interior movement, image-bound clamping and Esc cancellation. Keep tool cursors stable across timer ticks and restore them when leaving the tool.
+- Blender 5.2.5 LTS isolated screenshot/native interaction checks passed for both wipe orientations, all four edges, corners, interior movement, clamp/cancel, cursor restoration and unchanged original buffers/files/slot index. No rendering/merge logic changed. Promoted unchanged as stable 0.0.82; M6 is still pending.
+
+## 0.0.81 - Save Displayed (development only)
+
+- Agenda update: owner deferred editable recipe persistence, metadata and .levels.json sidecars to optional M8 work. M5 exit criteria now focus on original safety and adjusted-pixel exports; next active work is M6 production-beta validation. Documentation only; no new package/version.
+
+- Add Save Displayed to a dropdown beside the existing Save button. Export the full active A/B RGBA with Levels: PNG bakes the SDR sRGB view, EXR preserves adjusted 32-bit scene-linear HDR. Retain alpha and exclude UI, checkerboard, wipe and channel inspection. Windows/Blender pickers follow the current preference; format policy appears in the picker.
+- Reuse exclusive creation and explicitly confirmed atomic replacement. Protect loaded original/kept-slot paths; reject failed Levels and data passes. Preserve source pixels/files, slot notes/index, recipe, scene/output settings, Save Original and Keep. Display exports do not mark originals preserved for Open/Clear protection.
+- Blender 5.2.5 LTS isolated real PNG/EXR reference comparisons, alpha/HDR, original protection, A/B/wipe/channel exclusion, overwrite/cancel, native Blender file-picker execution/footer, header and ZIP build/validation/install/uninstall checks passed. Windows OS dialog routing used mocks; physical Windows dialog behavior reuses the existing implementation.
+- Defer independent A/B Levels recipes to the future frame-range tasks by owner direction. Recipe persistence and metadata remain pending; this slice bakes pixels only. Stable remains 0.0.74.
+
+## 0.0.80 - preserve render-view settings in Levels (development only)
+
+- Fix the brightness discontinuity on the first non-neutral Levels edit. Blender's generated-image display path ignores View as Render; preview float buffers are now packed in memory as FILE images when the source uses render-view settings. Keep the source's scene transform/look/exposure/gamma without disk writes or original changes. Directly assigning FILE would discard the buffer and is not used.
+- Match the native generated-source exception in Pixel Inspector display calculations. Generated originals continue to use their original default display path.
+- Add actual screenshot regressions for AgX/Filmic with scene look/exposure/gamma, render-view disabled and generated-source cases; add explicit gamma/HDR and distinct Black/White endpoint checks. Gamma above 1 brightens values between 0 and 1 and compresses values above 1. Increasing either input Black or White can darken midtones, with different anchored endpoints.
+- Blender 5.2.5 LTS screenshot continuity (zero measured neutral delta), formula/endpoint, linked A/B/wipe, original safety, save/reopen, actual Undo and disable checks passed; extension CLI build/validation passed. Development only; stable remains owner-approved 0.0.74. Adjusted exports and recipe persistence remain pending.
+
+## 0.0.79 - mouse Levels increments (development only)
+
+- Add -/+ buttons beside all four inline Levels values, using the same validated live-preview path as wheel/arrow editing: Exposure 0.1 EV, Black/White 0.01, Gamma 0.05. Invalid steps retain the previous value. Clicking a step completes it without leaving a text edit open.
+- Blender 5.2.5 LTS isolated mouse +/- hit-region/live pixel checks, keyboard edit/cancel, original safety and linked A/B/wipe passed; extension CLI build/validation passed.
+- Save/Keep remain original-only and Levels recipes remain session-only; adjusted export and durable recipe storage are still later M5 steps. Stable remains 0.0.74.
+
+## 0.0.78 - inline live Levels controls (development only)
+
+- Move Exposure, Black, Gamma and White directly into the Levels dock; no separate adjustment popup is needed. Shorten the histogram as space decreases. Add click/type, wheel/arrow steps, Tab, Enter and Esc/right-click cancellation with keyboard capture while editing.
+- Enable preview by default at neutral values. Valid edits update the image immediately; invalid or partial numeric input cannot mutate the active recipe. Reset returns to neutral with preview enabled; Preview ON/OFF retains values. Originals, scene settings, linked A/B and original-only exports retain their existing behavior.
+- Blender 5.2.5 LTS (5f2fd03c4701) isolated native typing/live pixel update, cancellation/invalid input, compact layout, A/B/wipe, original safety, saved-file cleanup, math and ZIP install/uninstall passed. Development ZIP only; stable remains owner-approved 0.0.74.
+
+## 0.0.77 — non-destructive Levels preview (development only)
+
+- Add native numeric exposure EV, black point, gamma and white point controls through Adjust or the panel's numeric rows, with enable/bypass and reset. One session recipe is linked across A/B and SDR wipe; independent recipes remain later work.
+- Process scene-linear RGB before Blender's view transform: exposure, black/white remap, signed gamma. Preserve signed/HDR values, alpha and originals. PREMUL is unpremultiplied/repremultiplied for color work; data passes bypass Levels. See `docs/levels-processing.md` for the exact formula and limits.
+- Histogram labels distinguish original and adjusted buffers. Pixel Inspector keeps Original Raw separate from Display + Levels. Active effects remain indicated when the panel is hidden. Save Original, Save As and Keep remain source-based; adjusted exports and durable recipes are not added yet.
+- Own/clean derived preview buffers, protect live and newly returned buffers from cache eviction, exclude derived assets from project saves, and rebuild after actual scene Undo. Native/reference checks passed on Blender 5.2.5 LTS (`5f2fd03c4701`), including original file checksums, all four controls, alpha, A/B/wipe, bypass/reset and lifecycle cleanup. Stable remains 0.0.74.
+
+## 0.0.76 — M5 source histogram (development only)
+
+- Move Levels directly beside Pixel Inspector in the utilities group. Add an explicit Render Settings operator description so its tooltip no longer says undocumented operator.
+- Add a read-only source-value histogram with independent RGB/R/G/B/A selection, common linear count scale, Auto HDR or fixed 0–1 range, out-of-range component counts and refresh. Alpha always uses 0–1. Source color space is labeled; no display transform, checkerboard, unpremultiplication or tone adjustment is applied.
+- Ignore non-finite components; exclude fully transparent pixels from RGB counts and include them for Alpha. Large buffers use a regular grid capped at 262,144 samples. Cache only while expanded/visible; update on image/revision changes or explicit refresh for in-place edits. Read buffers outside draw callbacks.
+- Blender 5.2.5 LTS (`5f2fd03c4701`) reference count/HDR/alpha/non-finite/sampling checks, native panel/channel/range/refresh/source-switch tests, unchanged pixel/view checks, toolbar ordering and tooltip/header-cleanup regression passed. Tone adjustments, recipes and export remain later M5 work. Not approved for stable; stable remains 0.0.74.
+
+## 0.0.75 — M5 panel presentation (development only)
+
+- Add a hidden-by-default Levels overlay immediately left of Slots, or against the right edge when Slots is hidden. Toggle it with the histogram toolbar button or L in the viewer canvas/header.
+- Drag the left edge to resize, use the header chevron to collapse its body, or close it independently. Remember visibility, collapsed state and preferred width. Esc cancels a resize; narrow windows clamp effective widths without changing the stored preference. Both docks share a maximum 60% of available canvas width.
+- This slice provides panel presentation only: histogram and tone controls are explicitly marked as coming next. No image processing, A/B adjustments or export behavior changes are included.
+- Isolated factory-startup Blender 5.2.5 LTS (`5f2fd03c4701`, EEVEE scene, no render required) passed native canvas L, header shortcut routing, docking, footer clearance, resize/cancel/collapse, settings reload, narrow limits and unchanged pixel checksum/zoom/view coordinates. Awaiting owner UI review; stable remains 0.0.74.
+
 ## 0.0.74 — owner-approved stable
 
 - Share viewer opening/focus across render entry points; add Ctrl+Enter/numpad Enter; remember per-scene window position and use effective render dimensions at 100% for fresh layouts. Correct mixed ratio/percentage zoom persistence.

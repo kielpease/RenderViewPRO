@@ -131,13 +131,22 @@ Exit: keep 3 distinct images, repeat Keep, verify order and no duplicate; compar
 Exit: render full, Keep, change material, render region, verify unchanged outside pixels and A/B difference; Clear + region leaves transparent outside; test cancelled region and pass consistency.
 
 ## M5 — Levels inspection
-- [ ] Levels panel immediately left of Slots; independent collapse/resize; hidden initially, remember state. Histogram, RGB/channel selection, exposure EV, black point, gamma, white point, enable/bypass, reset. HDR range above 1.0, meaningful numeric input, no destructive edits.
-- [ ] Linked A/B adjustment default; independent optional. Active adjustment indicator even when panel closed; distinguish original and displayed pixel values. Define exact processing order, alpha handling, gamma formula, working/display color spaces and transforms. Test real reference pixels.
-- [ ] Keep originals with Levels recipe stored separately. Save Original unaffected by preview; Save Displayed bakes the explicitly selected display adjustments into a new output, not into current buffer or kept slot. Define export color space/alpha and exclusions (UI, wipe overlays, checkerboard).
-- [ ] Embed adjustment metadata where supported; default companion .levels.json with image/revision ID, scene/frame/pass, recipe values, enabled state, operation order, formula/version, color spaces, view transform/look, notes and export settings. Import/export/copy recipe; display in Render Info. Warn if metadata cannot be embedded.
-Exit: adjusted preview round-trips recipe, original pixel checksum unchanged, exported preview matches reference transformation within format tolerance.
+- [x] Panel presentation implemented in 0.0.75 development: Levels immediately left of Slots, independent hide/header-collapse and left-edge resize, hidden initially, remembered visibility/collapsed state/width. Viewer-scoped L shortcut. Owner accepted the presentation and requested the toolbar button beside Pixel Inspector; moved there in 0.0.76. Not promoted to stable.
+- [x] Read-only source histogram in 0.0.76 development: RGB/R/G/B/A selection, Auto HDR or 0–1 range, transparent/non-finite rules, bounded sampling and refresh. Source space is labeled and the view transform is excluded. Reference counts and native controls/source switching passed on Blender 5.2.5 LTS; unchanged image data/view verified. Owner testing of this new slice is pending.
+- [x] 0.0.77 development: numeric exposure EV, black point, gamma and white point through native Adjust dialog; enable/bypass/reset. Scene-linear exposure → black/white remap → signed gamma → Blender view transform. Signed/HDR values and alpha/originals preserved; data passes bypassed. Reference/native tests passed; owner review pending.
+- [x] 0.0.78 development: four inline Levels fields under an adaptive histogram, live valid edits, preview enabled at neutral defaults, bypass/reset and transactional Esc/right-click cancel; awaiting owner review.
+- [x] 0.0.79 development: mouse -/+ controls for each inline Levels value; same validated live steps as wheel/arrows. Owner review pending.
+- [x] 0.0.80 development: preserve render-view settings across the first Levels edit using owned in-memory packed float previews; screenshot continuity and gamma/Black/White endpoint checks. Owner review pending.
+- [x] Linked A/B preview by default, including SDR wipe, with active toolbar/title indicators while hidden and Original Raw versus Display + Levels readouts. Exact formula, color/alpha behavior and reference validation are in `docs/levels-processing.md`.
+- [x] 0.0.81 development: Save Displayed from the Save dropdown exports full active A/B RGBA with Levels. PNG is 8-bit SDR sRGB with the view transform baked; EXR is 32-bit adjusted scene-linear HDR without a baked view transform. Alpha retained; channel-inspection, wipe, UI and checkerboard excluded. Protect source/kept paths and preserve existing Save/Keep behavior. Owner review pending.
+Exit: original pixel checksum unchanged; exported adjusted preview matches the reference within format tolerance. Durable recipe round-trip is deferred to optional M8 work.
+- [x] 0.0.82 development: pre-M6 interaction polish requested by owner: three-dash wipe grips in both orientations; visible region midpoint handles, scaled edge hit targets and resize cursors; keep corner/interior/clamp/cancel gestures. Owner approved the exact 0.0.82 package with #STABLE/#RELEASE and confirmed manual testing.
+Scope checkpoint: owner accepted the current Levels and Save Displayed preview. Recipe persistence/metadata are optional M8 work; independent A/B recipes remain deferred to M7. M5 is integrated into stable 0.0.82 under explicit owner authorization. Next: M6 production-beta validation and the planned format expansion.
 
 ## M6 — Production beta
+
+- [ ] Expanded image formats, requested by owner for M6: add JPG/JPEG, WEBP and TIFF/TIF throughout Open, Save As and Save Displayed pickers/filters and extension handling. Default PNG exports to 16-bit/channel (PNG maximum); TIFF to 16-bit/channel; retain 32-bit float/channel EXR. JPG and WEBP are 8-bit/channel in the installed Blender build. Preserve existing Save Original byte-copy semantics.
+- [ ] Define/test format controls and alpha/color policy: JPG RGB with explicit transparency/background handling; JPEG/WebP quality and supported lossless/compression controls; PNG/TIFF alpha and 16-bit precision; EXR signed/HDR preservation. Verify actual encoded bit depths, round-trip appearance, suffix aliases, overwrite/cancel and Windows/Blender picker parity. Blender 5.2.5 LTS (5f2fd03c4701) API probe confirms JPEG/WebP 8, PNG/TIFF 8/16 and EXR 16/32; writer/UI implementation and validation remain pending (dist/export-depth-capabilities.json).
 
 - [ ] Track the intermittent black line above the detached toolbar. The user saw it during pointer movement in 0.0.49 and reported that clicking away and back cleared it temporarily. Disposable Windows tests did not reproduce it.
 - [ ] Windows test on user's machines; Cycles/EEVEE matrix, V-Ray capability probe with unsupported controls clearly marked.
@@ -147,11 +156,16 @@ Exit: adjusted preview round-trips recipe, original pixel checksum unchanged, ex
 Exit: user approves actual production test; v1.0 release only after core regression suite passes and limitations documented.
 
 ## M7 — Animation / frame ranges (future)
+- [ ] Optional independent A/B Levels recipes, deferred by owner alongside frame-range work. Linked A/B remains the default.
 - [ ] Frame timeline bottom, horizontal scrolling/zoom, scrubbing, range/FPS, frame number and rendered/missing/partial indicators, playback/step, image sequence import and caching.
 - [ ] Slot model supports still or sequence; Keep sequence snapshots without duplicate or unbounded memory. Compare same frame across revisions, independent frame numbers, fixed still vs sequence, external sequences; define missing-frame behavior.
 - [ ] Render missing/selected frames where feasible. Shift+Space playback; Space stays comparison. Do not alter Blender scene frame merely by browsing cached frames unless explicit sync enabled.
 
 ## M8 — Optional enhancements
+
+- [ ] Optional Levels recipe persistence: store/restore editable settings beside kept originals. Save Displayed continues to bake pixels only; session recipes remain temporary. Deferred by owner.
+- [ ] Optional Levels metadata: embed adjustment metadata where supported; default companion .levels.json with image/revision ID, scene/frame/pass, recipe values, enabled state, operation order, formula/version, color spaces, view transform/look, notes and export settings. Import/export/copy recipe; display in Render Info. Warn if metadata cannot be embedded.
+
 Difference/side-by-side modes, drag and drop, render notifications, compositor node group generation for Levels recipe, additional V-Ray adapters, advanced image adjustments only if needed.
 
 - Reconsider Follow Mouse if prioritizing pixels around the pointer would improve Cycles or EEVEE workflows. Verify that the engine can reprioritize an active render before exposing the control.

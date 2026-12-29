@@ -1,4 +1,93 @@
-# Current checkpoint — owner-approved 0.0.74, M5 panel next
+# Stable/release 0.0.82 - validation cleared
+
+Owner authorized #STABLE/#RELEASE, selected both RenderViewPRO and
+BlenderStudioSetup publication, and confirmed manual testing of the exact ZIP.
+The approved bytes are stable/renderview_pro-0.0.82.zip, SHA-256
+ d7748570f4bbea8557a48821ebdcc392b14f0bd9a21ae9c7026ea4fa2b18ee12.
+All 39 packaged files match current source exactly; no rebuild/version bump.
+
+The prior region-render blocker was a test-window sizing assumption (298x184
+canvas at 800% zoom). Only tests/ui_region_render.py changed: use a large saved
+viewer layout and assert synthetic points are inside its viewport. Actual EEVEE
+and Cycles full/region, outside RGBA/kept B preservation, cancellation and Clear
+passed on isolated Blender 5.2.5 LTS (5f2fd03c4701). Logs:
+dist/release-082-region-eevee.log, release-082-region-cycles.log and
+ui-region-{BLENDER_EEVEE,CYCLES}.log. Reference histogram/Levels checks passed in
+release-082-reference.log; exact-ZIP install/uninstall in stable-082-package.log.
+Prior M5 screenshot/export/Undo/interaction evidence remains applicable.
+
+Stable 0.0.82 includes Levels/histogram, linked A/B preview, Save Displayed and
+wipe/region affordances; current PNG is 8-bit and EXR 32-bit float. M6 JPG/WEBP/
+TIFF/16-bit PNG remain planning only. Independent A/B is deferred to M7; editable
+recipe persistence/metadata to optional M8. Source remains independent of Toolbar.
+
+Publication must use immutable tags/assets in both repositories, verify public
+checksums, then update only the RenderViewPRO central catalog entry. Other suite
+packages and production profiles remain untouched. User exposure4_01.exr and
+exposure4_02.exr are preserved/untracked and excluded from release commits.
+Historical 0.0.74 ZIP is preserved in dist and Git history; central prior version
+assets remain for rollback. Record final publication URLs/SHA verification here
+after publication. Large-image performance, unusual OCIO, macOS/Linux and V-Ray
+remain known limitations; see docs/levels-processing.md and release notes.
+
+# Save Displayed baseline, 0.0.81
+
+Owner accepted 0.0.80 and deferred independent A/B Levels recipes alongside frame
+ranges (M7). M5 now adds Save Displayed in a dropdown next to Save; Ctrl+S and the
+main Save button retain their original-source behavior. The new callable API is
+bpy.ops.renderview_pro.save_image(displayed=True, filepath=..., file_format=...).
+The existing overwrite operator preserves displayed=True through confirmation.
+
+Export contract: full active A/B RGBA with Levels, independent of channel
+inspection and wipe/UI/checkerboard. PNG is 8-bit SDR sRGB with the effective scene
+view/look/exposure/gamma baked. EXR is 32-bit adjusted scene-linear HDR without a
+baked view transform. Native encoders preserve alpha. Output Properties color
+management overrides are temporarily bypassed/restored for this export so PNG
+follows the viewer. Data passes, failed Levels, loaded original paths and kept-slot
+paths are rejected. Display export does not mark the original preserved for the
+Open/Clear guard. Original pixels/files, notes, slot index and runtime recipe stay
+unchanged. Save Original/Save As/Keep retain original-source semantics.
+
+Windows and Blender file pickers follow the existing preference. Native Windows
+format labels and Blender's filename/format footer explain PNG versus EXR.
+Saving the pixel result does not serialize an editable Levels recipe. Owner has
+deferred kept-image recipes, metadata/sidecars and recipe import/export to optional
+M8 work. M5 exit criteria now cover original safety and pixel export; next active
+work is M6 production-beta validation, starting with large-EXR responsiveness and
+memory if authorized. Current 0.0.81 preview was accepted; no stable promotion.
+Independent A/B is deferred to M7 by owner direction; all current Levels stay linked.
+
+Validation: Windows Blender 5.2.5 LTS (5f2fd03c4701), isolated EEVEE image fixtures,
+no scene render required. Actual PNG/EXR encoders match independent OCIO/Levels
+references, including HDR and partial/zero alpha. A/B/wipe/channel exclusion,
+source/slot path protection, explicit overwrite routing, original byte copy,
+Windows chooser cancel/confirm routing (mocked OS boundary), real Blender picker
+PNG/EXR execution/footer/cancel and source/slot/recipe preservation passed.
+Header regression (Cycles) passed; prior 0.0.80 screenshot/Undo checks are reused.
+Evidence: dist/save-displayed-validation.json, save-displayed-081.log,
+save-displayed-picker-validation.json, save-displayed-picker-081.log, ui-header.log.
+Blender picker review image: dist/save-displayed-picker.png.
+
+Blender extension CLI built/validated dist/renderview_pro-0.0.81.zip. Isolated
+package install/enable/uninstall evidence: dist/package-0.0.81.log. Artifacts are
+local/ignored. No production profile or other repository was modified.
+
+Baseline M5: bounded source/adjusted histogram; inline live EV/Black/Gamma/White,
+mouse +/- and keyboard/wheel steps, bypass/reset and transactional cancellation;
+shared A/B/wipe recipe, original Raw versus adjusted Display readouts. 0.0.80 fixed
+first-edit display discontinuity by packing render-view previews in memory while
+preserving generated-source display semantics. Preview assets are removed before
+save/load/disable and rebuilt after Undo. See docs/levels-processing.md and the
+changelog for processing/display contracts and evidence. Large-image performance,
+unusual OCIO configurations and other platforms remain unverified.
+
+Branch feature/m5-levels-panel remains local/uncommitted with no upstream,
+based on main/origin/main 5bf6095 (0/0 after fetch). No unmerged remote branch work
+was found. Existing changes and tests/exposure4_01.exr were preserved. Stable ZIP
+0.0.74 remains untouched; no commit, push or promotion was authorized. Owner review
+of 0.0.81 is accepted; production-beta validation remains pending.
+
+# Stable 0.0.74 checkpoint and historical validation notes
 
 The owner confirmed Settings Render, physical Ctrl+Enter and the replacement
 custom Toolbar command `renderview_pro.start_render_queue`, then authorized

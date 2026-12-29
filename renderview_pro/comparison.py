@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import bpy
 import gpu
 from gpu_extras.batch import batch_for_shader
-from . import slots,image_export,image_refs,image_info
+from . import slots,image_export,image_refs,image_info,levels_adjustments
 
 _in_viewer=_current_source=_refresh=None
 _handle=_shader=_reference=_preview=_texture=_directory=None
@@ -71,8 +71,13 @@ def prepare(context):
             raise ValueError('Wipe currently supports SDR sRGB; use full-image A/B for this display')
         if _current_source().colorspace_settings.is_data:
             raise ValueError('Wipe requires color images; use full-image A/B for data passes')
+        if levels_adjustments.active():
+            levels_adjustments.preview_for(_current_source())
+            if levels_adjustments.failed(_current_source()):
+                raise ValueError('Levels A preview unavailable; bypass or reduce Levels before Wipe')
         channel=context.area.spaces.active.display_channels
-        key=(str(path),stamp,channel,context.scene.display_settings.display_device,_view_signature(view))
+        key=(str(path),stamp,channel,context.scene.display_settings.display_device,
+             _view_signature(view),levels_adjustments.signature())
         if key==_key and image_refs.alive(_reference) and image_refs.alive(_preview):
             return
         clear()
@@ -85,6 +90,9 @@ def prepare(context):
         _reference[image_info.INFO]=entry['metadata']
         if min(_reference.size)<=0:
             raise ValueError('Reference B is unreadable')
+        adjusted_reference = levels_adjustments.preview_for(_reference)
+        if levels_adjustments.failed(_reference):
+            raise ValueError('Levels B preview unavailable; bypass or reduce Levels before Wipe')
         _directory=TemporaryDirectory(prefix='renderview-wipe-')
         preview_path=Path(_directory.name)/'display.png'
         neutral=None
@@ -93,15 +101,15 @@ def prepare(context):
                 # Native channel display extracts intensity before the view
                 # transform; picking R from an AgX-converted RGB is different.
                 import numpy as np
-                neutral=_reference.copy()
-                values=np.empty(_reference.size[0]*_reference.size[1]*4,dtype=np.float32)
-                _reference.pixels.foreach_get(values)
+                neutral=adjusted_reference.copy()
+                values=np.empty(adjusted_reference.size[0]*adjusted_reference.size[1]*4,dtype=np.float32)
+                adjusted_reference.pixels.foreach_get(values)
                 values=values.reshape((-1,4))
                 component=values[:,{'RED':0,'GREEN':1,'BLUE':2}[channel]].copy()
                 values[:,:3]=component[:,None]
                 values[:,3]=1
                 neutral.pixels.foreach_set(values.ravel())
-            image_export.save_as(neutral or _reference,context.scene,preview_path)
+            image_export.save_as(neutral or adjusted_reference,context.scene,preview_path)
         finally:
             image_refs.remove(neutral)
         _preview=bpy.data.images.load(str(preview_path),check_existing=False)
@@ -263,10 +271,14 @@ void main(){
                 slot_drawer._rect((divider-scale,bottom,divider+scale,context.region.height),(.9,.9,.9,1))
                 mid=(bottom+context.region.height)/2
                 slot_drawer._rect((divider-5*scale,mid-15*scale,divider+5*scale,mid+15*scale),(.3,.3,.3,1))
+                for offset in (-6, 0, 6):
+                    slot_drawer._rect((divider-2.5*scale,mid+(offset-.8)*scale,divider+2.5*scale,mid+(offset+.8)*scale),(.82,.82,.82,1))
         elif bottom<=divider<context.region.height:
             slot_drawer._rect((0,divider-scale,context.region.width,divider+scale),(.9,.9,.9,1))
             mid=context.region.width/2
             slot_drawer._rect((mid-15*scale,divider-5*scale,mid+15*scale,divider+5*scale),(.3,.3,.3,1))
+            for offset in (-6, 0, 6):
+                slot_drawer._rect((mid+(offset-.8)*scale,divider-2.5*scale,mid+(offset+.8)*scale,divider+2.5*scale),(.82,.82,.82,1))
         label_top=min(context.region.height-25*scale,y1-25*scale)
         labels=(('A',max(8,x0+8),label_top if value.orientation=='VERTICAL' else max(bottom+32*scale,y0+8)),
                 ('B',max(8,min(context.region.width-32*scale,x1-32*scale)) if value.orientation=='VERTICAL' else max(8,x0+8),label_top))

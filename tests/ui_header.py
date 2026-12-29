@@ -67,6 +67,11 @@ def start():
         assert any(name == 'operator' and kw.get('icon') == 'FULLSCREEN_ENTER'
                    for name, _, kw in calls)
         assert any(name == 'prop' and kw.get('icon') == 'EYEDROPPER' for name, _, kw in calls)
+        inspector_index = next(i for i, (name, args, kw) in enumerate(calls)
+                               if name == 'prop' and args[1] == 'show_readout')
+        assert calls[inspector_index + 1][1][0] == 'renderview_pro.levels_toggle'
+        assert actions.index('renderview_pro.levels_toggle') > actions.index('renderview_pro.fit')
+        assert 'Open Render Settings' in bpy.ops.renderview_pro.open_render_settings.get_rna_type().description
         assert actions.count('renderview_pro.toolbar') >= 3  # Zoom, resize-to-image, and Render Info.
         assert any(args and args[0] == 'renderview_pro.toolbar' and kw.get('icon') == 'TRIA_DOWN'
                    for _, args, kw in calls)

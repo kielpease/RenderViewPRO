@@ -76,6 +76,7 @@ class RENDERVIEWPRO_SETTINGS_MT_passes(bpy.types.Menu):
 class RENDERVIEWPRO_SETTINGS_OT_render_controls(bpy.types.Operator):
     bl_idname = 'renderview_pro.open_render_settings'
     bl_label = 'Render Settings'
+    bl_description = 'Open Render Settings: choose the render camera, frames, engine, sampling, passes and output'
     initializing: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     engine: bpy.props.EnumProperty(name='Engine', items=(('CYCLES', 'Cycles', ''),
                                                         ('BLENDER_EEVEE', 'EEVEE', '')),

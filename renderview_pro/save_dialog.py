@@ -22,7 +22,7 @@ class OPENFILENAMEW(ctypes.Structure):
     ]
 
 
-def choose(*, owner, filename, file_format, title, directory=''):
+def choose(*, owner, filename, file_format, title, directory='', displayed=False):
     """Return the exact approved (path, format), or None on cancellation.
 
     Typed supported extensions take precedence, as in other Windows apps.
@@ -45,7 +45,8 @@ def choose(*, owner, filename, file_format, title, directory=''):
     options = OPENFILENAMEW()
     options.lStructSize = ctypes.sizeof(options)
     options.hwndOwner = owner or user32.GetActiveWindow()
-    options.lpstrFilter = 'PNG (*.png)\0*.png\0OpenEXR (*.exr)\0*.exr\0\0'
+    options.lpstrFilter = ('PNG - sRGB view + Levels (*.png)\0*.png\0OpenEXR - linear HDR + Levels (*.exr)\0*.exr\0\0'
+                          if displayed else 'PNG (*.png)\0*.png\0OpenEXR (*.exr)\0*.exr\0\0')
     options.nFilterIndex = 2 if file_format == 'OPEN_EXR' else 1
     options.lpstrFile = ctypes.cast(buffer, wintypes.LPWSTR)
     options.nMaxFile = len(buffer)

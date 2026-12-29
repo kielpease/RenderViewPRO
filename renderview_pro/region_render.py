@@ -93,10 +93,10 @@ def screen_bounds(region, bounds):
     return left, bottom, right, top
 
 
-def hit_edges(region, x, y):
+def hit_edges(region, x, y, scale=1):
     left, bottom, right, top = screen_bounds(region, rectangle)
-    margin_x = min(7, (right - left) / 4)
-    margin_y = min(7, (top - bottom) / 4)
+    margin_x = min(8 * scale, (right - left) / 4)
+    margin_y = min(8 * scale, (top - bottom) / 4)
     if not (left-margin_x <= x <= right+margin_x and bottom-margin_y <= y <= top+margin_y):
         return None
     return tuple(index for index, distance, margin in (
@@ -129,9 +129,17 @@ def edited_bounds(point):
     return (left, bottom, right, top) if left < right and bottom < top else None
 
 
+def _cursor_action(edges):
+    if edges is None or (any(i % 2 == 0 for i in edges) and any(i % 2 for i in edges)):
+        return 'REGION_CORNER'
+    if not edges:
+        return 'REGION_MOVE'
+    return 'RESIZE' if edges[0] % 2 == 0 else 'RESIZE_Y'
+
+
 def handle_event(area, event, image_size):
     global armed, drag_start, drag_edges, draft, rectangle
-    if not enabled or event.type not in {'ESC', 'WINDEACTIVATE', 'LEFTMOUSE', 'MOUSEMOVE'}:
+    if not enabled or event.type not in {'ESC', 'WINDEACTIVATE', 'LEFTMOUSE', 'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
         return False
     if event.type in {'ESC', 'WINDEACTIVATE'}:
         if not armed and drag_start is None:
@@ -146,10 +154,14 @@ def handle_event(area, event, image_size):
     if drag_start is None and not (0 <= x < region.width and 0 <= y < region.height):
         return False
     point = region.view2d.region_to_view(x, y)
+    scale = max(1, bpy.context.preferences.system.ui_scale)
+    if drag_start is None and event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+        edges = hit_edges(region, x, y, scale) if rectangle is not None else None
+        return _cursor_action(edges) if edges else False
     if drag_start is None:
         if event.type != 'LEFTMOUSE' or event.value != 'PRESS':
             return False
-        drag_edges = hit_edges(region, x, y) if rectangle is not None else None
+        drag_edges = hit_edges(region, x, y, scale) if rectangle is not None else None
         armed = drag_edges is None
         drag_start = point
     else:
@@ -162,7 +174,7 @@ def handle_event(area, event, image_size):
                 rectangle = draft
             stop_editing()
     area.tag_redraw()
-    return drag_start is not None or event.type == 'LEFTMOUSE'
+    return _cursor_action(drag_edges) if drag_start is not None else event.type == 'LEFTMOUSE'
 
 
 def draw(region):
@@ -176,11 +188,17 @@ def draw(region):
     batch_for_shader(shader, 'LINE_STRIP', {'pos': (
         (left, bottom), (right, bottom), (right, top), (left, top), (left, bottom),
     )}).draw(shader)
-    if right-left >= 16 and top-bottom >= 16:
+    scale = max(1, bpy.context.preferences.system.ui_scale)
+    if right-left >= 16 * scale and top-bottom >= 16 * scale:
         vertices = []
-        for x, y in ((left, bottom), (left, top), (right, bottom), (right, top)):
-            vertices.extend(((x-3, y-3), (x+3, y-3), (x+3, y+3),
-                             (x-3, y-3), (x+3, y+3), (x-3, y+3)))
+        handles = [(x, y, 3, 3) for x, y in ((left, bottom), (left, top), (right, bottom), (right, top))]
+        if right-left >= 40 * scale and top-bottom >= 40 * scale:
+            handles.extend(((left, (bottom+top)/2, 3, 7), (right, (bottom+top)/2, 3, 7),
+                            ((left+right)/2, bottom, 7, 3), ((left+right)/2, top, 7, 3)))
+        for x, y, hx, hy in handles:
+            hx, hy = hx * scale, hy * scale
+            vertices.extend(((x-hx, y-hy), (x+hx, y-hy), (x+hx, y+hy),
+                             (x-hx, y-hy), (x+hx, y+hy), (x-hx, y+hy)))
         batch_for_shader(shader, 'TRIS', {'pos': vertices}).draw(shader)
 
 

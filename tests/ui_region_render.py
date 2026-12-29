@@ -42,6 +42,10 @@ def start():
         scene.render.resolution_y = height
         scene.render.resolution_percentage = 100
         scene.render.film_transparent = True
+        # Gestures below inspect a 64x48 image at 800%; reserve a canvas that
+        # contains the whole frame and pan margin instead of a render-sized window.
+        scene[viewer.window_size._SCENE_LAYOUT_KEY] = {
+            'size': [1200, 900], 'zoom': 100, 'zoom_unit': 'PERCENT', 'position': [30, 50]}
         scene.render.border_min_x = .15
         assert bpy.ops.renderview_pro.open() == {'FINISHED'}
         window = next(win for win in bpy.context.window_manager.windows if viewer._viewer_area(win))
@@ -77,6 +81,7 @@ def after_full():
 
 def pointer(kind, value, point):
     x, y = region.view2d.view_to_region((point[0]+.5)/width, (point[1]+.5)/height, clip=False)
+    assert 0 <= x < region.width and 0 <= y < region.height, (kind, point, (x,y), (region.width,region.height))
     window.event_simulate(type=kind, value=value, x=region.x+x, y=region.y+y)
 
 

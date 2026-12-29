@@ -1,3 +1,22 @@
+# RenderView PRO 0.0.82 release handoff
+
+Owner authorized #RELEASE to both RenderViewPRO and BlenderStudioSetup and
+confirmed manual testing of the exact approved 0.0.82 ZIP. Its SHA-256 is
+ d7748570f4bbea8557a48821ebdcc392b14f0bd9a21ae9c7026ea4fa2b18ee12.
+Source tag: v0.0.82. Central tag: renderview-pro-v0.0.82.
+
+Use the unchanged stable ZIP; do not rebuild or bump the version. Publish assets,
+verify public downloaded checksums, then update only the central RenderViewPRO
+manifest entry with actual URL/date and the stable source commit. Previous
+central assets remain available; other catalog tools are outside this release.
+
+Known limits and validation are in stable/README.md, CHANGELOG.md and the agent
+handoff. M6 format expansion and optional durable recipes are not included.
+Final publication verification is recorded in the agent handoff and central
+release record after the assets are published.
+
+# Historical 0.0.74/0.0.73 handoff
+
 # Pending distribution handoff — RenderView PRO 0.0.74
 
 The owner approved 0.0.74 on December 29, 2026 for source/stable synchronization.

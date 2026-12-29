@@ -6,7 +6,7 @@ from math import sin,cos,pi
 from time import monotonic
 from gpu_extras.batch import batch_for_shader
 
-from . import slots, pixel_inspector
+from . import slots, pixel_inspector, levels
 
 _handle = None
 _in_viewer = None
@@ -86,7 +86,7 @@ def layout(context,area,region):
             right = min(right,other.x-region.x-8*scale)
     # Keep at least 55% of the available canvas visible. The saved preference
     # survives a smaller window; only its effective width is constrained here.
-    maximum_width = max(1,min(600*scale,(right-8*scale)*.45))
+    maximum_width = max(1,min(600*scale,(right-8*scale)*(.35 if levels._shown else .45)))
     minimum_width = min(180*scale,maximum_width)
     width = max(minimum_width,min(slots.drawer_width*scale,maximum_width))
     left = max(0,right-width)
