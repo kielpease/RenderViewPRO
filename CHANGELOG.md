@@ -1,3 +1,53 @@
+## 0.0.88 - owner-approved stable/release (2026-12-30)
+
+- Owner reviewed the exact 0.0.88 test ZIP and authorized #STABLE/#RELEASE. M6 is accepted for Cycles/EEVEE only; remove other-engine development from the active agenda. Preserve the accepted archive bytes and prior published versions.
+- Since 0.0.82: PNG16/TIFF16/EXR32/JPEG/WebP, quality preferences, kept auxiliary passes/recovery cleanup, Levels cache correction, viewer grouping/toolbar/progress polish, anchored file options and shared/configurable save paths.
+- Focused release checks use isolated Windows Blender 5.2.5 LTS (5f2fd03c4701). Owner-reported approval is separate from automation. Native Cancel click automation remains unconfirmed; unusual OCIO/monitor setups, other platforms and advanced Live EEVEE behavior remain limitations.
+
+## 0.0.88 - Shared save folders and temporary-folder preferences (2026-12-30)
+
+- Recognize legacy absolute Blender install `tmp` paths, including `%ProgramFiles%/Blender/tmp`, as old defaults. Repair them to the blend folder even when reusing an already-open Settings window. Keep other custom paths/prefixes.
+- Render Settings and viewer Save Original/Save As/Save Displayed now share one destination-folder resolver. Saved projects default to `//`; custom Save To directories/prefix parents seed both file-picker routes. Show the resolved folder below Save To.
+- Add a File Locations preference group with populated, editable Unsaved Images and Unsaved Slots folders, defaulting to `%TEMP%/Blender/RenderViewPRO/Images/` and `Slots/`. Unsaved slot sessions use unique child folders; changing the base retains the active session until save/close. Saved slot locations and first-save migration remain intact.
+- Windows Blender 5.2.5 LTS legacy-path, shared-picker, custom-prefix, configurable-temp, first-save migration and source-preservation checks passed. The initial source-byte check needed Blender's relative-path resolver after Save As; corrected the test only. No production profile or existing saved slot library moved.
+
+## 0.0.87 - Project-relative render output defaults (2026-12-30)
+
+- Initialize Render Settings Save To to the saved blend folder using Blender's portable `//` directory. Unsaved scenes use a persistent per-user central folder: Windows `%LOCALAPPDATA%/Blender/RenderViewPRO/Renders/Unsaved`, macOS Application Support, or Linux XDG data home. No directory is created merely by opening the dialog.
+- Replace only blank/factory output or an unchanged previous automatic default. Preserve custom paths and prefixes. First save switches managed unsaved output to `//`; Save As follows the new project folder. Initialize at Settings invocation and queue start, outside drawing.
+- Kept slot storage is unchanged. Add installer/first-run storage preferences and migration to optional M8 scope.
+- Isolated Blender 5.2.5 LTS path/first-save/Save As/custom preservation and native sequence-write checks passed, as did actual Cycles/EEVEE output-controls and queue regressions. Stable remains 0.0.82.
+
+## 0.0.86 - Anchored file options (2026-12-30)
+
+- Replace cursor-positioned toolbar Open/Save menus with native button-anchored popovers. A single chevron highlights while open; options appear below the header. Clicking the same arrow toggles closed; Escape and outside clicks dismiss the popover.
+- Reuse existing Open/Save menu drawing so image targets, export choices and operator invocation stay consistent. Keep the legacy file-menu operator callable for compatibility.
+- Actual Blender 5.2.5 LTS UI checks passed for both popup bounds below the toolbar, both same-arrow toggles, Escape and outside dismissal. Synthetic mouse move/press/release must use separate UI ticks to match normal input timing. Development ZIP only; stable 0.0.82 is unchanged.
+
+## 0.0.85 - Paired windows and idle layout (2026-12-30)
+
+- Remove the experimental scene restore/maximize preference and behavior. Activating the viewer or Render Settings raises its partner behind it without changing the main scene window or forcing foreground activation.
+- Replace the detailed teapot with a smaller Play/render arrow inside the dotted region box.
+- Show the bottom native job strip only during rendering. Remove Ready/checkmark and reclaim the bottom for Inspector, Slots, Levels and wipe after completion.
+- Isolated Blender 5.2.5 LTS actual Cycles checks passed for paired native stacking, unchanged main-scene geometry/state, render-only progress and complete removal/reclaimed Inspector space afterward. Physical desktop activation remains owner review. The prior Cancel-click validation issue remains open; this revision does not claim a fix.
+
+## 0.0.84 - Viewer polish development review (2026-12-30)
+
+- Match Open/Save dropdown buttons to their neighboring controls; simplify home A to align with A/B. Replace the region icon with an original dotted-box teapot.
+- Suppress Blender's temporary D/Annotate shortcut within the viewer canvas/header, including D+click. Other editors retain their native bindings.
+- Add Windows Scene Window Behind Panels preference: Bring Forward (default), Bring Forward and Maximize, or Leave Unchanged. On viewer/settings activation, raise one identifiable main scene window behind the selected panel without permanent topmost flags. Multiple ambiguous main windows are skipped; Windows controls foreground permission.
+- Move the native render percentage and Cancel X to an always-reserved bottom tool-header strip. The top toolbar no longer replaces Play with the expanding job widget. Keep native theme rendering; no global theme changes. Pixel Inspector, Slots, Levels and wipe controls reserve the bottom strip.
+- Development ZIP only; stable 0.0.82 and existing 0.0.83 test ZIP remain unchanged.
+- Validation: package build/validation/install/removal and Levels/A-B regression passed. Actual Cycles progress placement, D handling, scene restore/maximize and native stacking passed. Automated bottom-X clicks did not cancel the render; owner verification and physical focus testing remain open. Stop further Cancel investigation per owner direction.
+
+## 0.0.83 - M6 development review (2026-12-30)
+
+- Integrate the saved M6 PNG16/TIFF16/EXR32/JPEG/WebP routes and kept-pass persistence into a uniquely versioned development ZIP; stable 0.0.82 and published assets stay unchanged.
+- Add export quality preferences: JPEG 95 default, WebP lossless default, optional lossy quality 90. Verify actual native encoder modes and restore scene output settings. Same-format originals remain byte-copied.
+- Add confirmed older-recovery cleanup with space preview. Protect current/previous indices and loaded image bundles; skip unknown/link/mixed-content paths and reject corrupt indices or stale previews. No automatic deletion or index mutation.
+- Fix stale Levels preview retention caused by Image Editor user counts without real references. Preserve all image-editor spaces, fake users and actual datablock references. UHD EXR edits measured 0.51-0.52 s with owned buffers released; peak process working set 1,382.7 MiB on the fixture.
+- Actual HD EEVEE multipass bundle measured 2,464,957 bytes total (1,778,972 auxiliary EXRs) on a simple factory scene, not a production-size estimate. Native Windows accept/cancel/overwrite, Blender file-picker, cleanup dialog, migration/restart, Cycles/EEVEE kept passes and render-window checks passed. Client-header hover did not reproduce a new dark row; OS title frame/other monitor layouts need owner review.
+
 ## 0.0.82 - owner-approved stable (2026-12-29)
 
 - Published verified assets in both [RenderViewPRO](https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82) and [BlenderStudioSetup](https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.82); central catalog points to the identical approved ZIP and source revision. Prior releases remain available for rollback.

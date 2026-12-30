@@ -1,4 +1,4 @@
-# Levels preview processing — development 0.0.81
+# Levels preview processing — stable 0.0.88
 
 This slice changes only the image-viewer preview. Captured/imported originals,
 kept originals, their notes and source files stay unchanged. The Live viewport
@@ -82,7 +82,7 @@ describe the adjusted, color-managed, uncomposited color.
 
 Save Original, Save As and Keep still operate on original source images.
 Save Displayed (save_image with displayed=True) exports the full active A/B RGBA:
-PNG is 8-bit SDR sRGB with Levels and the source's effective scene view baked;
+PNG/TIFF are 16-bit SDR sRGB and JPEG/WebP are 8-bit, with Levels and the source's effective scene view baked; JPEG discards alpha;
 EXR is 32-bit scene-linear HDR with Levels, without a baked view transform.
 The output is encoded through Blender in a staging directory then atomically
 copied/replaced using the existing save policy. Output color management follows
@@ -111,3 +111,12 @@ Preview math uses 65,536-pixel chunks after reading a full source buffer. The
 cache retains two unused previews plus any currently displayed buffers; live
 buffers are not evicted. Large-image performance, HDR-display wipe, unusual OCIO
 configurations, independent A/B processing and other platforms remain pending.
+
+## M6 cache and encoder follow-up
+
+Native Image Editor switches can leave users==1 on unused owned previews without
+an actual ID/space reference. Pruning now checks all editor spaces and real ID
+users before eviction and preserves fake-user pins. UHD EXR regression covers
+repeat edits, bounded cache, zoom/origin and buffer teardown. PNG/TIFF exports are
+now 16-bit in development; JPEG/WebP are 8-bit, with preferences controlling
+JPEG quality and WebP lossless/lossy mode. Stable 0.0.82 keeps its prior encoders.

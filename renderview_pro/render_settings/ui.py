@@ -87,6 +87,12 @@ class RENDERVIEWPRO_SETTINGS_OT_render_controls(bpy.types.Operator):
     modal = floating.modal
 
     def invoke(self, context, event):
+        # Also initialize when focusing an already-open Settings window.
+        try:
+            rendering.output_paths.initialize(context.scene)
+        except (OSError, ValueError) as error:
+            self.report({'ERROR'}, str(error))
+            return {'CANCELLED'}
         if context.window is not None and context.window.screen.is_temporary:
             source = next((window for window in context.window_manager.windows
                            if not window.screen.is_temporary and window.scene == context.scene), None)
@@ -183,6 +189,7 @@ class RENDERVIEWPRO_SETTINGS_OT_render_controls(bpy.types.Operator):
         row.prop(scene.render, 'resolution_y', text='Height')
         output.prop(scene.render, 'resolution_percentage')
         output.prop(scene.render, 'filepath', text='Save To')
+        output.label(text=rendering.output_paths.directory(scene, initialize_defaults=False), icon='FILE_FOLDER')
         if settings.mode != 'SINGLE':
             output.prop(settings, 'separator')
         _prop_if(output, scene.render.image_settings, 'media_type')

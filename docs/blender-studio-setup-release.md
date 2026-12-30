@@ -1,3 +1,11 @@
+# RenderView PRO 0.0.88 - approved publication in progress
+
+Owner authorized #STABLE/#RELEASE on December 30, 2026 after reviewing the exact
+0.0.88 test ZIP. SHA-256: 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80.
+Engine scope is Cycles/EEVEE only. Publish the unchanged ZIP in both established
+repositories, verify public hashes, then update the central catalog. Actual source
+revision, publication timestamps and URLs will be recorded after publication.
+
 # RenderView PRO 0.0.82 - published and verified
 
 Source release: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82

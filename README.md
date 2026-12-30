@@ -1,12 +1,56 @@
 # RenderView PRO
 
-RenderView PRO is a Windows-first Blender extension for detached render inspection and integrated render settings. Owner-approved stable version **0.0.82** includes persistent slots and A/B comparison, protected file operations, region rendering, captured render passes, per-scene viewer layout, optional EEVEE live preview, Levels/histogram previews and Save Displayed exports. Double-click the canvas to fit; hold the right mouse button to inspect pixels temporarily. Pixel Inspector starts off by default. macOS/Linux and V-Ray hardware validation remain pending.
+RenderView PRO is a Windows-first Blender extension for detached render inspection and integrated render settings. Owner-approved stable version **0.0.88** includes persistent slots and A/B comparison, protected file operations, region rendering, captured render passes, per-scene viewer layout, optional EEVEE live preview, Levels/histogram previews and Save Displayed exports. Double-click the canvas to fit; hold the right mouse button to inspect pixels temporarily. Pixel Inspector starts off by default. Current engine scope is Cycles and EEVEE. macOS/Linux hardware validation remains pending.
 
 For screenshots and an explanation of the two viewer options, open the [Render Viewer Settings guide](docs/render-viewer-settings.html) in a browser.
 
-Stable package: **0.0.82**, owner-approved December 29, 2026, with exact-ZIP manual testing confirmed. Install `stable/renderview_pro-0.0.82.zip`; its identical tested build is under `dist/`. See the agenda and changelog for validation and known limitations.
+Stable package: **0.0.88**, owner-approved December 30, 2026 after review of the exact test ZIP. Install `stable/renderview_pro-0.0.88.zip`; SHA-256 is in `stable/SHA256SUMS`. The accepted archive was not rebuilt.
 
-Downloads: [RenderViewPRO release](https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82) or [BlenderStudioSetup release](https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.82). Both carry the identical approved ZIP and checksums.
+Publication of 0.0.88 is in progress through RenderViewPRO and BlenderStudioSetup. Previous versioned releases remain available for rollback.
+
+## Stable 0.0.88: shared save folders
+
+Render Settings and viewer exports share **Save To** as their starting folder. Saved blends default to `//` (the blend file's folder), with its resolved full path shown below the field. A custom output prefix such as `D:/Renders/beauty_####` uses `D:/Renders/` as the viewer export folder. Imported-image names and format defaults are preserved. Legacy Blender install `tmp` paths are corrected to the project folder; normal custom paths remain.
+
+Add-on Preferences now groups **File Locations** together, including populated, editable **Unsaved Images** and **Unsaved Slots** fields. Defaults are `%TEMP%\Blender\RenderViewPRO\Images\` and `%TEMP%\Blender\RenderViewPRO\Slots\` on Windows (the system temp folder on other platforms). The Images folder is used for unsaved-scene render output and viewer exports. Save pickers create the destination folder when invoked so it can be selected reliably; merely drawing Settings or Preferences creates no folders.
+
+Unsaved slots use unique `session-...` subfolders under the configured Slots base. An active session stays in its current folder if the preference changes; new sessions use the new base. These slots remain temporary until the blend is saved. First-save migration and saved-project slot locations are unchanged. Existing saved libraries are not moved. Installer/first-run setup and broader storage migration remain optional M8 work.
+
+## Previous test build 0.0.87: output directories
+
+Render Settings defaults **Save To** to `//` for a saved blend file: Blender resolves this to the folder containing that file, including after Save As. An unsaved scene defaults to `%LOCALAPPDATA%\Blender\RenderViewPRO\Renders\Unsaved\` on Windows. macOS uses `~/Library/Application Support/Blender/RenderViewPRO/Renders/Unsaved/`; Linux uses `$XDG_DATA_HOME/blender/renderview_pro/renders/unsaved/` (default `~/.local/share/...`). The first successful blend save switches the unchanged automatic fallback to `//`. Explicit custom output paths/prefixes are preserved. Folders are not created merely by opening Settings.
+
+These are render-output defaults, independent of the kept-slot library. Kept slots still use `<blend folder>/RenderViewPRO/<filename.blend>/`, or the existing Storage Base Override for a per-project central library. Unsaved kept slots remain temporary until the blend is saved. Changing the storage override selects a different library; existing saved libraries are not moved. Installer/first-run storage choices and explicit migration are deferred to optional M8.
+
+## Previous viewer test build 0.0.86
+
+Open/Save options now use native popovers anchored below their toolbar arrows. The active arrow highlights; click it again, press Escape or click outside to close. Existing Open as A/Slot/B and Save Original/Save As/Save Displayed/Copy actions are shared with the existing menu code. This local test ZIP includes the 0.0.85 paired-window and idle-layout changes below. Stable remains 0.0.82.
+
+## Previous viewer polish test build 0.0.85
+
+0.0.85 removes the experimental scene-focus/maximize option from 0.0.84. On Windows, activating Render Settings or RenderView raises the partner window behind the selected one, leaving the main scene window unchanged. Physical desktop activation still needs owner review.
+
+Render Region now uses a small Play arrow inside a dotted box. The bottom job strip appears only while rendering; after completion there is no Ready/checkmark or reserved strip, and Inspector and docked panels reclaim the bottom. The prior native Cancel-click check remains unresolved; this build does not claim to fix it. Stable remains 0.0.82.
+
+## Previous viewer polish test build 0.0.84
+
+Development 0.0.84 includes the M6 work below plus matching file-arrow buttons, a compact A/A-B group and a dotted-box teapot Render Region icon. D is Blender's temporary Annotate shortcut; it is suppressed in the RenderView PRO canvas/header, while normal Blender editors retain it.
+
+On Windows, **Scene Window Behind Panels** in add-on preferences offers **Bring Forward** (default), **Bring Forward and Maximize**, or **Leave Unchanged**. Selecting the viewer or Render Settings raises a single identifiable main scene window behind the selected panel. This does not set permanent Always on Top. Ambiguous multiple main windows are skipped. Windows may deny programmatic foreground activation; review physical selection behavior on your desktop.
+
+Render percentage and the native Cancel X now live in a reserved bottom strip, preserving the top toolbar layout. The strip uses Blender's native theme/overlay rendering rather than a forced custom transparency or global theme edit. Pixel Inspector and the docked panels sit above it. Stable remains 0.0.82; 0.0.84 is a local test ZIP awaiting owner review.
+
+The automated bottom-X click check did not confirm cancellation (the render completed); manual verification is required. Physical foreground activation also needs owner testing because Windows denied timer-driven focus in the disposable harness. These are pending checks, not verified compatibility claims.
+
+## M6 development test build 0.0.83
+
+The local `dist/renderview_pro-0.0.83.zip` is for owner review; approved stable remains 0.0.82. Development adds PNG16, TIFF16, EXR32-float, JPG8 RGB and WebP8 RGBA across Open/slot import and save routes, plus kept auxiliary pass bundles that survive restart. Same-format Save Original copies the source bytes. JPEG discards transparency; it does not bake the viewer background/checkerboard.
+
+In add-on preferences, **Export Quality** provides JPEG quality (95 by default), lossless WebP (on by default), and lossy WebP quality (90). PNG/TIFF remain 16-bit lossless formats. WebP lossless refers to the encoded 8-bit result, not HDR preservation.
+
+The Slot storage box offers **Clean Older Recovery Files...**. It previews eligible space and requires confirmation. Active slots, the previous index and loaded image bundles are protected. Unknown files, links and mixed-content directories are skipped. Invalid indices or library changes stop cleanup. Older managed originals, thumbnails and pass bundles may be permanently removed only after confirmation. Cleanup is manual; disk usage grows until it is run. Do not treat it as unlimited undo/history. Use your own rendered scene to assess real storage needs.
+
+Windows Blender 5.2.5 LTS checks cover native dialogs, format precision, pass persistence, recovery, exports and UHD Levels. A stale-preview memory issue was fixed. The 4K fixture updated in roughly 0.51 seconds per edit and released owned buffers afterward; performance varies with image data/hardware. Other monitor/DPI setups and the intermittent native title-frame line need your visual review. No V-Ray/macOS/Linux validation is claimed.
 
 ## Install the stable release
 
@@ -24,7 +68,7 @@ The histogram follows the adjusted scene-linear buffer when Levels is active and
 
 Use the dropdown beside Save and choose **Save Displayed...** to export the full active A/B image with Levels. **PNG** is 8-bit RGBA SDR sRGB with the current view transform/look/exposure/gamma baked in. **EXR** is 32-bit float RGBA scene-linear HDR with Levels baked, leaving the view transform for the viewing application. Transparency is retained; UI, checkerboard, wipe and single-channel inspection are excluded. Choose a new output path: loaded originals and kept-slot files are protected. Windows and Blender file pickers follow the existing add-on preference. Save Displayed does not mark the original as preserved for Open/Clear protection.
 
-Save Original, Save As and Keep still use originals. Tone recipes remain session-only and reset on project load or add-on disable; Save Displayed bakes pixels and does not store an editable recipe. Derived previews stay excluded from project saves. Durable recipes, metadata and .levels.json sidecars are optional M8 work; independent A/B recipes are deferred alongside frame ranges in M7. The next active milestone is M6 production-beta validation.
+Save Original, Save As and Keep still use originals. Tone recipes remain session-only and reset on project load or add-on disable; Save Displayed bakes pixels and does not store an editable recipe. Derived previews stay excluded from project saves. Durable recipes, metadata and .levels.json sidecars are optional M8 work; independent A/B recipes are deferred alongside frame ranges in M7. M6 is owner-approved in 0.0.88. The next planned milestone is M7; M8 items remain optional.
 
 1. In Blender, open Preferences → Get Extensions and choose **Install from Disk**. Select `stable/renderview_pro-0.0.82.zip` and enable RenderView PRO if Blender leaves it disabled.
 2. Choose **Render → RenderView PRO → Open Viewer**. The detached Image Editor displays Blender's Render Result. The header provides **Render**, **Fit**, and **1:1**. Click the current zoom percentage for presets from 12.5% to 400% or **Reset View**. **Shift+F** also resets to a centered Fit in the viewer. The gear beside Render opens **Render Settings** for the active camera, width, height, scale, and Cycles or EEVEE samples. During a render, Blender shows its progress bar with a Stop **×** button. Press N in that editor to show its RenderView PRO sidebar.

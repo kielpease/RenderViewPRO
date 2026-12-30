@@ -135,11 +135,20 @@ def pixel_position(region, x, y, width, height):
     return floor(u * width), floor(v * height)
 
 
+def canvas_bottom(context, area=None):
+    """Reserve an overlapping bottom job strip without covering viewer overlays."""
+    area = area or context.area
+    canvas = next((r for r in area.regions if r.type == 'WINDOW'), None) if area else None
+    status = next((r for r in area.regions if area.spaces.active.show_region_tool_header and r.type == 'TOOL_HEADER'
+                   and r.alignment == 'BOTTOM' and r.height > 1), None) if area else None
+    return max(0, status.y + status.height - canvas.y) if canvas and status else 0
+
+
 def footer_height(context, area=None):
     scale = max(1, context.preferences.system.ui_scale)
     area = area or context.area
     region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area else None
-    return round((39 if region and region.width >= 900 * scale else 55) * scale)
+    return canvas_bottom(context, area) + round((39 if region and region.width >= 900 * scale else 55) * scale)
 
 
 def status_groups(space, image, session, rendering):
@@ -469,6 +478,7 @@ def draw():
     region = context.region
     scale = max(1, context.preferences.system.ui_scale)
     height = footer_height(context)
+    base = canvas_bottom(context)
     state = current_state(context)
     swatch = None
     if 'raw' in state:
@@ -488,7 +498,7 @@ def draw():
             swatch = pixel_values.swatch_rgb(display)
     else:
         groups = [state.get('message', 'Hover the image for pixel values')]
-    narrow = height > 45 * scale
+    narrow = height - base > 45 * scale
     lines = ['   |   '.join(groups[:2]), '   |   '.join(groups[2:])] if narrow and len(groups) > 2 else ['   |   '.join(groups)]
     space = context.area.spaces.active
     image, _ = source_image(space)
@@ -496,7 +506,7 @@ def draw():
     font = 0
     blf.size(font, 11 * scale)
     shader = gpu.shader.from_builtin('UNIFORM_COLOR')
-    batch = batch_for_shader(shader, 'TRI_FAN', {'pos': [(0, 0), (region.width, 0), (region.width, height), (0, height)]})
+    batch = batch_for_shader(shader, 'TRI_FAN', {'pos': [(0, base), (region.width, base), (region.width, height), (0, height)]})
     blend = gpu.state.blend_get()
     try:
         gpu.state.blend_set('ALPHA')

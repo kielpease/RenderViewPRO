@@ -166,23 +166,28 @@ def invalidate():
 
 def prune(protected=None):
     """Retain at most two unused source previews; never unlink one being shown."""
-    displayed = {area.spaces.active.image.as_pointer()
-                 for window in bpy.context.window_manager.windows
-                 for area in window.screen.areas if area.type == 'IMAGE_EDITOR'
-                 and area.spaces.active.image is not None}
+    displayed = {space.image.as_pointer()
+                 for screen in bpy.data.screens for area in screen.areas for space in area.spaces
+                 if space.type == 'IMAGE_EDITOR' and space.image is not None}
+    def unreferenced(preview):
+        # Image Editor can leave a users==1 count after switching away even
+        # though neither a space nor another ID references this owned preview.
+        # Preserve explicit fake users, actual datablock users and all spaces.
+        return not preview.use_fake_user and (
+            not preview.users or not bpy.data.user_map(subset={preview}).get(preview))
     for key, preview in list(_cache.items()):
         if not image_refs.alive(preview):
             _cache.pop(key, None)
             continue
         if preview == protected or preview.as_pointer() in displayed:
             continue
-        if not preview.users and (len(_cache) > 2 or key[-1] != signature()
-                                  or bpy.data.images.get(preview.get(SOURCE, '')) is None):
+        if ((len(_cache) > 2 or key[-1] != signature()
+             or bpy.data.images.get(preview.get(SOURCE, '')) is None) and unreferenced(preview)):
             _cache.pop(key)
             image_refs.remove(preview)
     for preview in _retired[:]:
         if (not image_refs.alive(preview) or
-                (not preview.users and preview.as_pointer() not in displayed and preview != protected)):
+                (preview.as_pointer() not in displayed and preview != protected and unreferenced(preview))):
             _retired.remove(preview)
             image_refs.remove(preview)
 

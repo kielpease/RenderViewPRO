@@ -4,6 +4,7 @@ import bpy
 from bpy.app.handlers import persistent
 from .frames import selected_frames
 from .output import sequence_template
+from . import output_paths
 
 from .scene_settings import SETTINGS, migrate
 _job = None
@@ -29,6 +30,7 @@ class RENDERVIEWPRO_SETTINGS_PG_settings(bpy.types.PropertyGroup):
     use_material_override: bpy.props.BoolProperty(name='Material Override')
     override_material: bpy.props.PointerProperty(name='Material', type=bpy.types.Material)
     legacy_imported: bpy.props.BoolProperty(options={'HIDDEN'})
+    auto_output_directory: bpy.props.StringProperty(options={'HIDDEN'})
 
 
 def effective_camera(scene):
@@ -141,6 +143,7 @@ def start(context):
     save_sequence = settings.mode != 'SINGLE'
     if save_sequence and scene.render.is_movie_format:
         raise ValueError('Choose an image format such as PNG or OpenEXR for frame sequences')
+    output_paths.initialize(scene)
     if save_sequence and not scene.render.filepath.strip():
         raise ValueError('Set the output path before rendering a frame sequence')
     initialize_camera(scene)
@@ -330,6 +333,7 @@ def register(resources):
     resources.callback(delattr, bpy.types.Scene, SETTINGS)
     for handlers, callback in ((bpy.app.handlers.render_complete, render_complete),
                                (bpy.app.handlers.render_cancel, render_cancel),
+                               (bpy.app.handlers.save_post, output_paths.after_save),
                                (bpy.app.handlers.load_pre, cleanup)):
         handlers.append(callback)
         resources.callback(handlers.remove, callback)

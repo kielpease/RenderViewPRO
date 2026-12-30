@@ -246,6 +246,10 @@ def step():
                 for height in (360, 480, 650):
                     fake = SimpleNamespace(width=region.width, height=height * max(1, bpy.context.preferences.system.ui_scale), x=region.x)
                     data = levels.geometry(bpy.context, area, fake)
+                    if data['bounds'][3] - data['bounds'][1] < 340 * data['scale']:
+                        # Tone controls are intentionally neither drawn nor hit-tested
+                        # below this height, including the reserved native job strip.
+                        continue
                     assert data['tone_fields'][0][1][3] < data['range'][1]
                     assert data['tone_buttons'][-1][1][1] > data['bounds'][1] + 55 * data['scale']
 

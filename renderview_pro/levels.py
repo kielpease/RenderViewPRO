@@ -168,7 +168,7 @@ def geometry(context, area, region):
     left = max(0, right - width)
     top = region.height - 6 * scale
     bottom = (pixel_inspector.footer_height(context, area) + 6 * scale
-              if context.window_manager.renderview_pro_inspector.show_readout else 6 * scale)
+              if context.window_manager.renderview_pro_inspector.show_readout else pixel_inspector.canvas_bottom(context, area) + 6 * scale)
     if _collapsed:
         bottom = max(bottom, top - 34 * scale)
     content_left, content_right = left + 14 * scale, right - 14 * scale

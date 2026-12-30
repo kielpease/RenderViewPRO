@@ -90,7 +90,7 @@ def layout(context,area,region):
     minimum_width = min(180*scale,maximum_width)
     width = max(minimum_width,min(slots.drawer_width*scale,maximum_width))
     left = max(0,right-width)
-    bottom = pixel_inspector.footer_height(context,area)+6*scale if context.window_manager.renderview_pro_inspector.show_readout else 6*scale
+    bottom = (pixel_inspector.footer_height(context,area) if context.window_manager.renderview_pro_inspector.show_readout else pixel_inspector.canvas_bottom(context,area)) + 6*scale
     top = region.height-6*scale
     content_top = top-64*scale
     content_bottom = bottom+6*scale

@@ -77,6 +77,20 @@ try:
     finally:
         for item in extra:
             bpy.data.images.remove(item)
+    # Real material users must pin a stale preview even when its recipe changes.
+    tone.set_recipe(exposure=1)
+    pinned = tone.preview_for(image)
+    material = bpy.data.materials.new('Disposable preview user')
+    material.use_nodes = True
+    texture = material.node_tree.nodes.new('ShaderNodeTexImage')
+    texture.image = pinned
+    tone.set_recipe(exposure=2)
+    tone.preview_for(image)
+    assert pinned.name in bpy.data.images, 'Pruning removed an actual datablock user'
+    texture.image = None
+    tone.prune()
+    bpy.data.materials.remove(material)
+    tone.set_recipe(exposure=1)
     tone.set_recipe(enabled=False)
     assert tone.preview_for(image) == image and tone.recipe()['exposure'] == 1
     tone.reset()

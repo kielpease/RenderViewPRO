@@ -12,7 +12,7 @@ from time import monotonic
 import bpy
 
 
-from . import image_export, image_info
+from . import image_export, image_info, storage_paths
 from . import image_refs, render_passes
 from .slot_store import SlotStore, FullError, atomic_json
 
@@ -92,6 +92,11 @@ def draw_storage(layout):
         box.label(text='Pending destination (current library retained):',icon='ERROR')
         for line in path_lines(desired):
             box.label(text=line)
+    row = box.row()
+    row.enabled = _store is not None
+    row.operator_context = 'INVOKE_DEFAULT'
+    row.operator('renderview_pro.cleanup_recovery', text='Clean Older Recovery Files...', icon='TRASH')
+    box.label(text='Cleanup protects active slots and the previous index.')
 
 
 def ensure():
@@ -103,7 +108,9 @@ def ensure():
     sync_notes()
     if desired is None:
         if _temporary is None:
-            _temporary = TemporaryDirectory(prefix='renderview-pro-slots-')
+            base = storage_paths.unsaved_slots_root()
+            base.mkdir(parents=True, exist_ok=True)
+            _temporary = TemporaryDirectory(prefix='session-', dir=base)
         desired = Path(_temporary.name)
     try:
         destination = SlotStore(desired)
@@ -619,8 +626,65 @@ class RENDERVIEWPRO_OT_slot_action(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class RENDERVIEWPRO_OT_cleanup_recovery(bpy.types.Operator):
+    bl_idname = 'renderview_pro.cleanup_recovery'
+    bl_label = 'Clean Older Recovery Files'
+    bl_description = 'Preview and remove unused managed files; retain active slots and the previous recovery index'
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    library: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    reclaim_size: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    assets: bpy.props.IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _store is not None
+
+    def invoke(self, context, event):
+        if not (_store.root / 'index.json').is_file():
+            self.report({'INFO'}, 'No saved slot index is available for cleanup')
+            return {'CANCELLED'}
+        try:
+            plan = _store.cleanup_plan(_cleanup_protected_paths())
+            self.library = str(_store.root.resolve())
+            self.token = plan['token']
+            self.reclaim_size = f"{plan['bytes'] / 1048576:.1f} MiB"
+            self.assets = len(plan['assets'])
+        except (OSError, ValueError) as failure:
+            self.report({'ERROR'}, f'Cleanup preview stopped: {failure}')
+            return {'CANCELLED'}
+        if not self.assets:
+            self.report({'INFO'}, 'No older managed recovery files are eligible for cleanup')
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=480, confirm_text='Delete Older Files', cancel_default=True)
+
+    def draw(self, context):
+        self.layout.label(text=f'{self.assets} unused assets; approximately {self.reclaim_size}')
+        self.layout.label(text='Active/previous slots and loaded images are protected.')
+        self.layout.label(text='Older recovery data will be permanently deleted.', icon='ERROR')
+
+    def execute(self, context):
+        if _store is None or str(_store.root.resolve()) != self.library:
+            self.report({'ERROR'}, 'The active library changed; preview cleanup again')
+            return {'CANCELLED'}
+        try:
+            result = _store.cleanup_recovery(self.token, _cleanup_protected_paths())
+        except (OSError, ValueError) as failure:
+            self.report({'ERROR'}, str(failure))
+            return {'CANCELLED'}
+        self.report({'WARNING'} if result['errors'] else {'INFO'},
+                    f"Cleaned {result['removed']} assets ({result['bytes'] / 1048576:.1f} MiB)" +
+                    ('; some files could not be removed' if result['errors'] else ''))
+        return {'FINISHED'}
+
+
+def _cleanup_protected_paths():
+    return [bpy.path.abspath(image.filepath, library=image.library)
+            for image in bpy.data.images if image.source == 'FILE' and image.filepath]
+
+
 CLASSES = (RENDERVIEWPRO_OT_keep, RENDERVIEWPRO_OT_slot_select, RENDERVIEWPRO_OT_current,
-           RENDERVIEWPRO_OT_compare, RENDERVIEWPRO_OT_slots_toggle, RENDERVIEWPRO_OT_slot_action)
+           RENDERVIEWPRO_OT_compare, RENDERVIEWPRO_OT_slots_toggle, RENDERVIEWPRO_OT_slot_action,
+           RENDERVIEWPRO_OT_cleanup_recovery)
 
 
 def register(in_viewer, current_source, refresh, preferences, pass_for_image=None):

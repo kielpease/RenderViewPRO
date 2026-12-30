@@ -1,28 +1,38 @@
-# RenderView PRO 0.0.82
+# RenderView PRO 0.0.88
 
-Owner approved stable/release on December 29, 2026 and confirmed manual testing
-of this exact ZIP. Install renderview_pro-0.0.82.zip through Blender Preferences,
-Get Extensions, Install from Disk. SHA-256 is recorded in SHA256SUMS.
+Owner-approved December 30, 2026 after review of the exact test ZIP. Current scope
+is Cycles and EEVEE. Install through Blender Preferences > Install from Disk.
+The declared minimum is Blender 5.2.0; automated checks used Windows Blender
+5.2.5 LTS (5f2fd03c4701), not every declared compatible build.
 
-Adds a docked/resizable Levels histogram and inline live Exposure/Black/Gamma/White,
-linked A/B/wipe preview, mouse increments, source-safe Save Displayed and clearer
-wipe/region handles. Includes the 0.0.74 render-window and Ctrl+Enter improvements.
-Save Displayed PNG is 8-bit SDR sRGB with the view baked; EXR is adjusted 32-bit
-scene-linear HDR. Save/Keep retain originals; editable recipes are session-only.
+Changes since 0.0.82:
+- PNG/TIFF 16-bit RGBA, EXR 32-bit float RGBA, JPEG 8-bit RGB and WebP 8-bit RGBA
+  across imports and exports; JPEG quality and WebP lossless/lossy preferences.
+- Kept auxiliary passes survive restart, with Combined fallback and confirmed
+  managed-only recovery cleanup protecting active/previous/loaded assets.
+- Bounded UHD Levels preview retention, preserved originals and linked A/B/wipe.
+- Paired viewer/Settings activation, simplified region icon, bottom render-only
+  progress and anchored, togglable Open/Save options.
+- Shared Render Settings/viewer save folders; legacy install-temp correction;
+  editable unsaved Images/Slots folders under the system temp directory.
 
-Windows Blender 5.2.5 LTS (5f2fd03c4701): isolated screenshot, Levels/histogram math,
-A/B/wipe, alpha/HDR, original safety, save/Undo cleanup, native file-picker,
-edge/corner/move gestures and extension install/uninstall passed. Actual EEVEE
-and Cycles full/region render regressions passed after fixing the test's canvas
-size assumption; production source bytes were unchanged.
+Kept slots in unsaved projects remain temporary until the blend is saved. Existing
+saved libraries are not moved automatically. Save Displayed bakes pixels; recipes
+remain session-only. M7 sequences/independent A/B and optional M8 setup/recipes/PSD
+work remain deferred.
 
-Known limitations: large-image responsiveness/memory and unusual OCIO settings
-need M6 validation. macOS/Linux and V-Ray remain unverified. PNG 16-bit, TIFF,
-JPG and WEBP are planned M6 work. Recipe persistence/metadata are optional M8;
-independent A/B and frame ranges are future M7. Live EEVEE limitations remain as
-documented in the project README. Minimum Blender 5.2.0 is declared, not a test
-claim for every 5.2 build.
+Validation: actual Cycles/EEVEE region renders, Levels/A-B/wipe/export references,
+file/path/source safety, kept-pass restart/migration/cleanup, UHD memory/latency
+fixture and exact-ZIP install/enable/uninstall. Detailed evidence is recorded in
+the source handoff; no production profiles were modified.
 
-Release destinations: RenderViewPRO GitHub Releases and BlenderStudioSetup's
-versioned assets/catalog. Historical 0.0.74 is preserved in Git history and dist;
-prior published central release assets remain available for rollback.
+Known limits: native Cancel X click automation did not confirm cancellation;
+specific physical Cancel coverage was not separately recorded. Other platforms,
+monitor/DPI combinations, unusual OCIO/HDR-display behavior and advanced Live EEVEE
+focus/undo/load/scenes remain unverified. Live Preview has opaque window-sized
+8-bit exit capture and no Render Result passes. Fixture performance is not a
+general guarantee. Owner approval does not expand these claims.
+
+SHA-256: 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80
+Release destinations: RenderViewPRO and BlenderStudioSetup versioned assets.
+Earlier published versions remain available for rollback. No archive rebuild.

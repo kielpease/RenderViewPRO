@@ -24,6 +24,20 @@ with TemporaryDirectory(dir=ROOT / 'dist') as directory:
         assert (Path(directory) / package / "blender_manifest.toml").is_file()
         assert addon in bpy.context.preferences.addons
         preferences = bpy.context.preferences.addons[addon].preferences
+        assert preferences.jpeg_quality == 95 and preferences.webp_lossless
+        assert preferences.webp_quality == 90
+        import importlib
+        paths = importlib.import_module(addon + '.storage_paths')
+        assert preferences.unsaved_image_directory == paths.default_unsaved_directory('Images')
+        assert preferences.unsaved_slot_directory == paths.default_unsaved_directory('Slots')
+        custom_images = Path(directory) / 'custom-unsaved-images'
+        preferences.unsaved_image_directory = str(custom_images)
+        assert paths.unsaved_images_root() == custom_images
+        assert 'scene_window_focus' not in preferences.bl_rna.properties
+        bpy.ops.renderview_pro.file_menu.get_rna_type()
+        assert hasattr(bpy.types, 'RENDERVIEWPRO_PT_open_options')
+        assert hasattr(bpy.types, 'RENDERVIEWPRO_PT_save_options')
+        bpy.ops.renderview_pro.cleanup_recovery.get_rna_type()
         assert preferences.bl_rna.properties['use_windows_save_dialog'].name == 'Use Windows File Dialogs'
         assert preferences.use_windows_save_dialog is True
         preferences.use_windows_save_dialog = False

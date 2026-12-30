@@ -17,7 +17,7 @@ dist/consolidation-preservation/retired-render-controls/.
 - Keep native render shortcuts intact while default-viewer substitution is unverified.
 - Use disposable factory-startup scenes for integration tests and record the tested engine and Blender build.
 - Build local test archives with Blender's extension CLI. Keep generated archives and logs under dist/.
-- Keep only the user-approved ZIP in the stable directory. The owner-approved version is 0.0.82. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
+- Keep only the user-approved ZIP in the stable directory. The owner-approved version is 0.0.88. Leave the stable directory untouched unless the user explicitly authorizes a replacement.
 - Launch Blender builds and test processes from dist/ using absolute source and test paths. Blender on Windows can leave stray thumbnail directories in its working directory.
 
 
@@ -36,7 +36,7 @@ The resulting add-on must operate independently of BlenderToolbar while maintain
 - Windows
 - Blender Python API
 - Target the Blender version currently used by the existing projects.
-- Preserve compatibility with Cycles, Eevee, and V-Ray where supported.
+- Current rendering scope is Cycles and EEVEE only. Other-engine development requires new owner direction.
 - GitHub-based source control and distribution.
 - Installable ZIP packages for development testing and stable releases.
 
@@ -164,3 +164,10 @@ Update documentation when architectural or functional changes are introduced.
 - Release destination is both this repository and BlenderStudioSetup. Publish
   immutable versioned assets, verify public hashes, then update the central
   catalog. Do not change unrelated suite packages or production installations.
+
+## Stable checkpoint - December 30, 2026, M6 / 0.0.88
+
+- Owner reviewed 0.0.88 and authorized #STABLE/#RELEASE. Promote the exact tested ZIP without rebuilding; SHA-256 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80.
+- M6 formats/quality, kept passes/recovery, Levels cache and viewer/path polish are accepted. Active engine scope is Cycles/EEVEE; M7/M8 remain future work.
+- Preserve the documented native-Cancel automation limitation and platform/advanced-configuration limits. Do not claim specific physical Cancel coverage from general owner approval.
+- Release destinations remain this repository and BlenderStudioSetup. Prior versioned assets stay available; only the current approved ZIP belongs in stable/.

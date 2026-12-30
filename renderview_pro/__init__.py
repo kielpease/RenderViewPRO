@@ -24,6 +24,7 @@ from . import region_render
 from . import render_camera
 from . import render_settings
 from . import live_preview
+from . import storage_paths
 from .render_settings import rendering as settings_rendering
 
 _viewer = None
@@ -37,6 +38,8 @@ _viewer_size = window_size.ViewerSize()
 _check_restored_windows = True
 _viewer_screen_key = "renderview_pro_viewer"
 _native_header_draw = None
+_native_tool_header_draw = None
+_annotation_keys = set()
 _undo_images = None
 _image_view_sequence=0
 _pending_view_origin=None
@@ -52,8 +55,24 @@ def _draw_image_header(self, context):
         _native_header_draw(self, context)
 
 
+def _draw_job_header(self, context):
+    if _in_viewer(context):
+        if bpy.app.is_job_running('RENDER'):
+            self.layout.template_running_jobs()
+    else:
+        _native_tool_header_draw(self, context)
+
+
 def _install_viewer_header():
-    global _native_header_draw
+    global _native_header_draw, _native_tool_header_draw
+    tool = bpy.types.IMAGE_HT_tool_header
+    tool.append(_draw_job_header)
+    tool.remove(_draw_job_header)
+    for index, callback in enumerate(tool.draw._draw_funcs):
+        if callback.__module__ == 'bl_ui.space_image' and callback.__qualname__ == 'IMAGE_HT_tool_header.draw':
+            _native_tool_header_draw = callback
+            tool.draw._draw_funcs[index] = _draw_job_header
+            break
     header = bpy.types.IMAGE_HT_header
     # Initialize Blender's extensible draw callback list through its public API.
     # Replace only the native callback, preserving other extensions and ordering.
@@ -74,6 +93,9 @@ def _restore_native_header():
     if _native_header_draw is not None and _draw_image_header in callbacks:
         callbacks[callbacks.index(_draw_image_header)] = _native_header_draw
     _native_header_draw = None
+    callbacks = getattr(bpy.types.IMAGE_HT_tool_header.draw, '_draw_funcs', ())
+    if _draw_job_header in callbacks:
+        callbacks[callbacks.index(_draw_job_header)] = _native_tool_header_draw
 
 
 def _owned_viewer_area(window):
@@ -111,6 +133,19 @@ def _configure_viewer(window, area):
     space.overlay.show_text_info = False
     window.screen[_viewer_screen_key] = True
     _viewer = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer())
+    _sync_job_strip(window, area)
+
+
+def _sync_job_strip(window, area):
+    active = bpy.app.is_job_running('RENDER')
+    space = area.spaces.active
+    if space.show_region_tool_header != active:
+        space.show_region_tool_header = active
+        area.tag_redraw()
+    region = next((r for r in area.regions if r.type == 'TOOL_HEADER'), None)
+    if active and region and region.height > 1 and region.alignment != 'BOTTOM':
+        with bpy.context.temp_override(window=window, area=area, region=region):
+            bpy.ops.screen.region_flip()
 
 
 def _recover_viewer(context):
@@ -519,11 +554,18 @@ def _monitor_viewer():
     preferences = _preferences(context)
     if preferences is not None:
         _update_native_render(preferences, context)
+    from . import window_focus
+    try:
+        window_focus.tick(_viewer_size.handle)
+    except (OSError, ValueError):
+        pass  # A closing native frame must not stop viewer maintenance.
     _recover_viewer(context)
     _remember_view(context)
     slots.tick()
     for window in context.window_manager.windows:
         area = _viewer_area(window)
+        if area is not None:
+            _sync_job_strip(window, area)
         if area is not None and not bpy.app.is_job_running('RENDER'):
             shown = area.spaces.active.image
             has_preview = shown is not None and bool(shown.get(levels_adjustments.SOURCE))
@@ -659,10 +701,27 @@ class RENDERVIEWPRO_Preferences(bpy.types.AddonPreferences):
         update=_update_native_render,
     )
     previous_native_display: bpy.props.StringProperty(options={'HIDDEN'})
+    jpeg_quality: bpy.props.IntProperty(
+        name="JPEG Quality", default=95, min=1, max=100,
+        description="Quality for converted JPEG exports; original file copies are unchanged")
+    webp_lossless: bpy.props.BoolProperty(
+        name="Lossless WebP", default=True,
+        description="Preserve encoded RGB and alpha without lossy WebP compression")
+    webp_quality: bpy.props.IntProperty(
+        name="WebP Quality", default=90, min=1, max=99,
+        description="Quality when Lossless WebP is disabled")
     slot_storage_directory: bpy.props.StringProperty(
         name="Slot Storage Directory", subtype='DIR_PATH', default='',
         description="Optional base folder; each project gets its own library. Empty uses the project's RenderViewPRO folder",
     )
+    unsaved_image_directory: bpy.props.StringProperty(
+        name='Unsaved Images', subtype='DIR_PATH',
+        default=storage_paths.default_unsaved_directory('Images'),
+        description='Default render output and viewer export folder before saving the blend file; OS temporary files may be cleaned')
+    unsaved_slot_directory: bpy.props.StringProperty(
+        name='Unsaved Slots', subtype='DIR_PATH',
+        default=storage_paths.default_unsaved_directory('Slots'),
+        description='Base for new temporary slot sessions; the active session stays put until save or close. Save the blend to retain slots')
     # Keep the stored identifier so existing users retain their choice.
     use_windows_save_dialog: bpy.props.BoolProperty(
         name="Use Windows File Dialogs",
@@ -681,8 +740,22 @@ class RENDERVIEWPRO_Preferences(bpy.types.AddonPreferences):
         _draw_viewer_preferences(self.layout, self)
         if sys.platform == 'win32':
             self.layout.prop(self, "use_windows_save_dialog")
-        self.layout.prop(self, "slot_storage_directory",text='Storage Base Override')
-        slots.draw_storage(self.layout)
+        quality = self.layout.box()
+        quality.label(text="Export Quality")
+        quality.prop(self, "jpeg_quality")
+        quality.prop(self, "webp_lossless")
+        row = quality.row()
+        row.enabled = not self.webp_lossless
+        row.prop(self, "webp_quality")
+        quality.label(text="JPEG exports RGB and discards transparency.")
+        storage = self.layout.box()
+        storage.label(text='File Locations', icon='FILE_FOLDER')
+        storage.label(text='Saved scenes: project folder unless Save To is customized')
+        storage.prop(self, "slot_storage_directory", text='Kept Slots Base Override')
+        storage.prop(self, 'unsaved_image_directory')
+        storage.prop(self, 'unsaved_slot_directory')
+        storage.label(text='Unsaved slots are temporary; save the blend to retain them.', icon='INFO')
+        slots.draw_storage(storage)
 
 
 def _use_windows_file_dialogs(context):
@@ -1351,6 +1424,20 @@ class RENDERVIEWPRO_MT_open(bpy.types.Menu):
             self.layout.operator('renderview_pro.open_image',text=label).target=target
 
 
+class RENDERVIEWPRO_PT_open_options(bpy.types.Panel):
+    bl_label = 'Open Image Options'
+    bl_description = 'Open image options (Ctrl+O). Click the arrow again, click outside or press Esc to close'
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'HEADER'
+    bl_ui_units_x = 12
+
+    @classmethod
+    def poll(cls, context):
+        return _in_viewer(context)
+
+    draw = RENDERVIEWPRO_MT_open.draw
+
+
 def _invoke_default_save(context):
     image,reason=pixel_inspector.source_image(context.space_data)
     if image is None:
@@ -1414,7 +1501,11 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
         stem = _default_save_stem(image, context.scene)
         suffix = '-displayed' if self.displayed else ('-copy' if not self.original else '')
         self.filepath = f"{stem}{suffix}{image_export.FORMAT_EXTENSIONS[self.file_format]}"
-        directory = bpy.path.abspath('//') if image == _session.image else str(source.parent)
+        try:
+            directory = settings_rendering.output_paths.directory(context.scene, create=True)
+        except (OSError, ValueError) as error:
+            self.report({'ERROR'}, f'Could not use the save folder: {error}')
+            return {'CANCELLED'}
         if not _use_windows_file_dialogs(context):
             self.filepath = str(Path(directory) / self.filepath)
             self.check(context)
@@ -1590,6 +1681,20 @@ class RENDERVIEWPRO_MT_save(bpy.types.Menu):
         self.layout.operator("renderview_pro.save_image", text="Save Displayed...").displayed = True
         self.layout.separator()
         self.layout.operator("renderview_pro.copy_image")
+
+
+class RENDERVIEWPRO_PT_save_options(bpy.types.Panel):
+    bl_label = 'Save Image Options'
+    bl_description = 'Save image options (Ctrl+S). Click the arrow again, click outside or press Esc to close'
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'HEADER'
+    bl_ui_units_x = 12
+
+    @classmethod
+    def poll(cls, context):
+        return _in_viewer(context)
+
+    draw = RENDERVIEWPRO_MT_save.draw
 
 
 class RENDERVIEWPRO_MT_zoom(bpy.types.Menu):
@@ -1800,6 +1905,19 @@ def _draw_render_menu(self, context):
     self.layout.menu("RENDERVIEWPRO_MT_render")
 
 
+class RENDERVIEWPRO_OT_file_menu(bpy.types.Operator):
+    bl_idname = 'renderview_pro.file_menu'
+    bl_label = 'File Options'
+    menu: bpy.props.EnumProperty(items=(('open', 'Open Options', ''), ('save', 'Save Options', '')))
+
+    @classmethod
+    def description(cls, context, properties):
+        return 'Open image options (Ctrl+O)' if properties.menu == 'open' else 'Save image options (Ctrl+S)'
+
+    def execute(self, context):
+        return bpy.ops.wm.call_menu(name='RENDERVIEWPRO_MT_' + self.menu)
+
+
 def _draw_header(self, context):
     if not _in_viewer(context):
         return
@@ -1813,21 +1931,19 @@ def _draw_header(self, context):
                         depress=live_preview.active(context.window))
     active = bpy.app.is_job_running('RENDER')
     row = self.layout.row(align=True)
-    if active:
-        # Blender's progress widget includes the render job's native Stop button.
-        row.template_running_jobs()
-    else:
-        row.operator("renderview_pro.render", text="", icon='PLAY')
-    row.operator('renderview_pro.region', text='', icon='BORDERMOVE',
+    render = row.row(align=True)
+    render.enabled = not active
+    render.operator("renderview_pro.render", text="", icon='PLAY')
+    row.operator('renderview_pro.region', text='', icon_value=_toolbar_icons['region'].icon_id,
                  depress=region_render.enabled)
     self.layout.separator(factor=1.65)
     row = self.layout.row(align=True)
     row.operator("renderview_pro.open_image", text="", icon='FILE_FOLDER')
-    row.menu('RENDERVIEWPRO_MT_open',text='',icon='TRIA_DOWN')
+    row.popover(panel='RENDERVIEWPRO_PT_open_options', text='')
     save_button=row.row(align=True)
     save_button.enabled=RENDERVIEWPRO_OT_save_image.poll(context)
     save_button.operator('renderview_pro.toolbar',text='',icon='FILE_TICK').action='SAVE'
-    save_button.menu('RENDERVIEWPRO_MT_save', text='', icon='TRIA_DOWN')
+    save_button.popover(panel='RENDERVIEWPRO_PT_save_options', text='')
     row.operator("renderview_pro.copy_image", text="", icon='DUPLICATE')
     row.operator("renderview_pro.clear_current", text="", icon='X')
     self.layout.separator(factor=1.65)
@@ -1837,7 +1953,7 @@ def _draw_header(self, context):
     keep_row.operator_context = 'INVOKE_DEFAULT'
     keep_row.operator('renderview_pro.keep',text='Kept' if slots.kept() else 'Keep',icon='PINNED')
     row.operator('renderview_pro.slots_toggle',text='',icon='RENDERLAYERS',depress=slots.visible(context.area))
-    row.operator('renderview_pro.current',text='A',icon='HOME',depress=slots.selected_image() is None)
+    row.operator('renderview_pro.current',text='A',depress=slots.selected_image() is None)
     row.operator('renderview_pro.compare',text='A/B',depress=slots._selected is not None and slots._store is not None and slots._selected==slots._store.data['reference'])
     row.operator('renderview_pro.wipe',text='',icon='MOD_MIRROR',depress=comparison.enabled())
     if comparison.enabled():
@@ -1906,10 +2022,11 @@ _CLASSES = (
     RENDERVIEWPRO_OT_clear_current,
     RENDERVIEWPRO_OT_region, RENDERVIEWPRO_OT_confirm_region,
     RENDERVIEWPRO_OT_render_pass, RENDERVIEWPRO_PT_render_passes,
-    RENDERVIEWPRO_MT_open,RENDERVIEWPRO_OT_save_image, RENDERVIEWPRO_PT_save_format, RENDERVIEWPRO_OT_confirm_overwrite,
+    RENDERVIEWPRO_MT_open, RENDERVIEWPRO_PT_open_options,
+    RENDERVIEWPRO_PT_save_options, RENDERVIEWPRO_OT_save_image, RENDERVIEWPRO_PT_save_format, RENDERVIEWPRO_OT_confirm_overwrite,
     RENDERVIEWPRO_OT_copy_image, RENDERVIEWPRO_MT_save,
     RENDERVIEWPRO_PT_probe, RENDERVIEWPRO_PT_render_settings, RENDERVIEWPRO_PT_image_info,
-    RENDERVIEWPRO_OT_toolbar, RENDERVIEWPRO_OT_close_panel,
+    RENDERVIEWPRO_OT_toolbar, RENDERVIEWPRO_OT_close_panel, RENDERVIEWPRO_OT_file_menu,
 )
 _keymap_items = []
 _region_draw_handle = None
@@ -1978,6 +2095,22 @@ def _handle_viewer_home(context, window, area, event):
 
 
 def _handle_viewer_event(context,window,area,event):
+    # D is Blender's temporary Annotate tool. The viewer has no annotation UI.
+    if (context.window == window and event.type == 'D'
+            and not any(getattr(event, m, False) for m in ('ctrl', 'alt', 'oskey'))
+            and getattr(context, 'region_popup', None) is None
+            and any(r.type in {'WINDOW', 'HEADER', 'TOOL_HEADER'}
+                    and r.x <= event.mouse_x < r.x+r.width
+                    and r.y <= event.mouse_y < r.y+r.height for r in area.regions)):
+        if event.value == 'PRESS':
+            _annotation_keys.add(window.as_pointer())
+        elif event.value == 'RELEASE':
+            _annotation_keys.discard(window.as_pointer())
+        return True
+    if event.type in {'D', 'WINDEACTIVATE'} and event.value != 'PRESS':
+        _annotation_keys.discard(window.as_pointer())
+    if window.as_pointer() in _annotation_keys and event.type == 'LEFTMOUSE':
+        return True
     if not levels.editing() and event.type == 'L' and _handle_viewer_home(context, window, area, event):
         return True
     levels_action = levels.handle_event(context, window, area, event)
@@ -2052,7 +2185,7 @@ def register():
     bpy.types.TOPBAR_MT_render.append(_draw_render_menu)
     _toolbar_icons = previews.new()
     directory = Path(__file__).with_name('icons')
-    for name in ('save', 'fit','alpha'):
+    for name in ('save', 'fit','alpha', 'region'):
         _toolbar_icons.load(name, str(directory / f'{name}.png'), 'IMAGE')
     _install_viewer_header()
     live_preview.register(_restore_live_image)
@@ -2097,6 +2230,7 @@ def register():
 def unregister():
     global _viewer, _native_render_scene, _opened_image, _toolbar_icons
     global _current_cleared, _region_draw_handle, _tool_panel, _tool_sidebar
+    _annotation_keys.clear()
     if not bpy.app.background:
         live_preview.unregister()
     levels.deactivate()

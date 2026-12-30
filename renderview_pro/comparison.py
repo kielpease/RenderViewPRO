@@ -200,7 +200,7 @@ def draw():
     bounds,divider,adim,bdim=data
     x0,y0,x1,y1=bounds
     scale=max(1,context.preferences.system.ui_scale)
-    bottom=pixel_inspector.footer_height(context,context.area) if context.window_manager.renderview_pro_inspector.show_readout else 0
+    bottom=pixel_inspector.footer_height(context,context.area) if context.window_manager.renderview_pro_inspector.show_readout else pixel_inspector.canvas_bottom(context)
     left,right=max(0,x0),min(context.region.width,x1)
     low,top=max(bottom,y0),min(context.region.height,y1)
     if right<=left or top<=low:
@@ -318,7 +318,7 @@ def handle_event(context,window,area,event):
         _drag=False
         return True
     from . import pixel_inspector
-    bottom=pixel_inspector.footer_height(context,area) if context.window_manager.renderview_pro_inspector.show_readout else 0
+    bottom=pixel_inspector.footer_height(context,area) if context.window_manager.renderview_pro_inspector.show_readout else pixel_inspector.canvas_bottom(context,area)
     over=abs((x if vertical else y)-divider)<7*scale and 0<x<region.width and bottom<y<region.height
     if over and event.type=='LEFTMOUSE' and event.value=='PRESS':
         _drag=True

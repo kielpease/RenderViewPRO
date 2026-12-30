@@ -34,6 +34,15 @@ FORMAT_LABELS = {
     'TIFF': 'TIFF · 16-bit RGBA',
 }
 
+def encoding_options():
+    addon = bpy.context.preferences.addons.get(__package__)
+    prefs = addon.preferences if addon else None
+    return {
+        'jpeg_quality': getattr(prefs, 'jpeg_quality', 95),
+        'webp_lossless': getattr(prefs, 'webp_lossless', True),
+        'webp_quality': getattr(prefs, 'webp_quality', 90),
+    }
+
 
 def export_path(filepath, file_format):
     """Keep the filename consistent with the explicitly selected format."""
@@ -55,7 +64,7 @@ def format_for_path(filepath):
 @contextmanager
 def image_format(scene, suffix, *, follow_scene=False):
     settings = scene.render.image_settings
-    keys = ('media_type', 'file_format', 'color_mode', 'color_depth', 'use_exr_interleave', 'exr_codec', 'color_management')
+    keys = ('media_type', 'file_format', 'color_mode', 'color_depth', 'use_exr_interleave', 'exr_codec', 'color_management', 'quality')
     previous = [getattr(settings, key) for key in keys]
     format_id = FORMAT_EXTENSIONS_BY_SUFFIX.get(suffix.lower())
     if format_id is None:
@@ -70,6 +79,11 @@ def image_format(scene, suffix, *, follow_scene=False):
         settings.use_exr_interleave = False
         if format_id == 'OPEN_EXR':
             settings.exr_codec = 'ZIP'
+        elif format_id == 'JPEG':
+            settings.quality = max(1, min(100, int(encoding_options()['jpeg_quality'])))
+        elif format_id == 'WEBP':
+            options = encoding_options()
+            settings.quality = 100 if options['webp_lossless'] else max(1, min(99, int(options['webp_quality'])))
         yield
     finally:
         for key, value in zip(keys, previous):

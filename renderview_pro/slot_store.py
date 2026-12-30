@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 import json
 import os
+import re
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfileobj, rmtree
 from tempfile import mkdtemp, mkstemp
@@ -51,12 +53,21 @@ class SlotStore:
         path = self.root / 'index.json'
         if not path.exists():
             return
-        data = json.loads(path.read_text(encoding='utf-8'))
+        self.data = self.validate_index(json.loads(path.read_text(encoding='utf-8')))
+
+    @staticmethod
+    def validate_index(data):
+        if not isinstance(data, dict):
+            raise ValueError('Invalid slot index')
         if data.get('version') != 1 or not isinstance(data.get('slots'), list) or len(data['slots']) > 8:
             raise ValueError('Unsupported or invalid slot index; the library was left untouched')
         ids = set()
         for entry in data['slots']:
+            if not isinstance(entry, dict) or not {'id', 'extension', 'revision', 'metadata', 'note'} <= set(entry):
+                raise ValueError('Invalid slot entry')
             identity = entry['id']
+            if not isinstance(identity, str):
+                raise ValueError('Invalid slot identity')
             if str(UUID(identity)) != identity or identity in ids:
                 raise ValueError('Invalid slot identity')
             ids.add(identity)
@@ -72,7 +83,91 @@ class SlotStore:
                 raise ValueError('Invalid slot fields')
         if data.get('reference') is not None and data['reference'] not in ids:
             raise ValueError('Invalid reference slot')
-        self.data = data
+        return data
+
+    def _cleanup_plan(self, protected_paths=()):
+        """Only canonical managed assets outside current/previous indices qualify."""
+        protected = set()
+        signatures = []
+        for name in ('index.json', 'index.previous.json'):
+            path = self.root / name
+            if name == 'index.previous.json' and not path.exists():
+                signatures.append(None)
+                continue
+            if path.is_symlink():
+                raise ValueError('Cleanup refuses linked slot indices')
+            raw = path.read_bytes()
+            data = self.validate_index(json.loads(raw))
+            protected.update(entry['id'] for entry in data['slots'])
+            signatures.append(sha256(raw).hexdigest())
+        candidates = []
+        records = []
+        canonical_root = self.root.resolve()
+        for item in protected_paths:
+            try:
+                identity = Path(item).resolve().relative_to(canonical_root).parts[0][:36]
+                if str(UUID(identity)) == identity:
+                    protected.add(identity)
+            except (ValueError, IndexError, OSError):
+                continue
+        suffixes = SUPPORTED_IMAGE_EXTENSIONS | {
+            '.passes', '.thumb.png', '-selected.thumb.png', '-b.thumb.png', '-selected-b.thumb.png'}
+        for path in sorted(self.root.iterdir()):
+            identity = path.name[:36]
+            try:
+                if str(UUID(identity)) != identity:
+                    continue
+            except ValueError:
+                continue
+            if identity in protected or path.name[36:] not in suffixes:
+                continue
+            linked = lambda item: item.is_symlink() or getattr(item, 'is_junction', lambda: False)()
+            if linked(path) or path.resolve().parent != canonical_root:
+                continue
+            if path.is_dir():
+                if path.name[36:] != '.passes':
+                    continue
+                children = sorted(path.iterdir())
+                if any(linked(child) or not child.is_file() or
+                       (child.name != 'manifest.json' and not re.fullmatch(r'pass-\d+\.exr', child.name))
+                       for child in children):
+                    continue
+            elif path.is_file() and path.name[36:] != '.passes':
+                children = [path]
+            else:
+                continue
+            sizes = [(child.name, child.stat().st_size, child.stat().st_mtime_ns) for child in children]
+            candidates.append({'name': path.name, 'bytes': sum(item[1] for item in sizes),
+                               'files': [child.name for child in children] if path.is_dir() else None})
+            records.append((path.name, sizes))
+        token = sha256(repr((str(canonical_root), signatures, sorted(protected), records)).encode()).hexdigest()
+        return {'token': token, 'assets': candidates, 'bytes': sum(c['bytes'] for c in candidates)}
+
+    def cleanup_plan(self, protected_paths=()):
+        with self.locked():
+            return self._cleanup_plan(protected_paths)
+
+    def cleanup_recovery(self, token, protected_paths=()):
+        """Confirmed cleanup never writes an index or traverses nested directories."""
+        with self.locked():
+            plan = self._cleanup_plan(protected_paths)
+            if plan['token'] != token:
+                raise ValueError('The library changed; preview cleanup again before deleting anything')
+            removed, reclaimed, failures = 0, 0, []
+            for item in plan['assets']:
+                path = self.root / item['name']
+                try:
+                    if item['files'] is None:
+                        path.unlink()
+                    else:
+                        for name in item['files']:
+                            (path / name).unlink()
+                        path.rmdir()
+                    removed += 1
+                    reclaimed += item['bytes']
+                except OSError as error:
+                    failures.append(f"{item['name']}: {error}")
+            return {'removed': removed, 'bytes': reclaimed, 'errors': failures}
 
     def path(self, entry):
         return self.root / (entry['id'] + entry['extension'])
