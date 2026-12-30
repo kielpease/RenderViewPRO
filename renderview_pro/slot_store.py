@@ -3,9 +3,11 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
-from shutil import copyfileobj
-from tempfile import mkstemp
+from shutil import copyfileobj, rmtree
+from tempfile import mkdtemp, mkstemp
 from uuid import UUID, uuid4
+
+SUPPORTED_IMAGE_EXTENSIONS = {'.png', '.exr', '.jpg', '.jpeg', '.webp', '.tif', '.tiff'}
 
 
 class FullError(ValueError):
@@ -58,13 +60,14 @@ class SlotStore:
             if str(UUID(identity)) != identity or identity in ids:
                 raise ValueError('Invalid slot identity')
             ids.add(identity)
-            if entry['extension'] not in {'.png', '.exr'} or not isinstance(entry['revision'], str):
+            if entry['extension'] not in SUPPORTED_IMAGE_EXTENSIONS or not isinstance(entry['revision'], str):
                 raise ValueError('Invalid slot image')
             if not isinstance(entry['metadata'], dict) or not isinstance(entry['note'], str):
                 raise ValueError('Invalid slot metadata')
             if (not isinstance(entry.get('name'),str) or not isinstance(entry.get('color_space'),str)
                     or not isinstance(entry.get('view_as_render'),bool)
                     or not isinstance(entry.get('locked'),bool)
+                    or entry.get('pass_storage', 0) not in {0, 1}
                     or any(not isinstance(k,str) or not isinstance(v,str) for k,v in entry['metadata'].items())):
                 raise ValueError('Invalid slot fields')
         if data.get('reference') is not None and data['reference'] not in ids:
@@ -77,6 +80,9 @@ class SlotStore:
     def thumb(self, entry, state=''):
         return self.root / (entry['id'] + state + '.thumb.png')
 
+    def pass_path(self, entry):
+        return self.root / (entry['id'] + '.passes')
+
     def commit(self, data):
         # Keep a previous valid index for manual recovery. Never silently reset
         # a corrupt index or delete original assets during a slot transaction.
@@ -85,11 +91,12 @@ class SlotStore:
         atomic_json(self.root / 'index.json', data)
         self.data = data
 
-    def keep(self, source, revision, metadata, note, make_thumbnails, *, replace_oldest=False, expected_victim=None, assign_reference=True):
+    def keep(self, source, revision, metadata, note, make_thumbnails, *, replace_oldest=False,
+             expected_victim=None, assign_reference=True, write_passes=None):
         source = Path(source)
         extension = source.suffix.lower()
-        if extension not in {'.png', '.exr'} or not source.is_file():
-            raise ValueError('Keep requires an available PNG or EXR original')
+        if extension not in SUPPORTED_IMAGE_EXTENSIONS or not source.is_file():
+            raise ValueError('Keep requires an available supported image original')
         with self.locked():
             for entry in self.data['slots']:
                 if entry['revision'] == revision:
@@ -111,12 +118,15 @@ class SlotStore:
                      'metadata': {k:v for k,v in metadata.items() if not k.startswith('_')}, 'note': note, 'locked': False,
                      'name': metadata.get('Scene') or metadata.get('Source', source.stem).replace('\\', '/').split('/')[-1],
                      'view_as_render': bool(metadata.get('_view_as_render', False)),
-                     'color_space': metadata.get('_color_space', 'sRGB')}
+                     'color_space': metadata.get('_color_space', 'sRGB'), 'pass_storage': 0}
             target = self.path(entry)
+            stored_passes = self.pass_path(entry)
             created = [target] + [self.thumb(entry,s) for s in ('','-selected','-b','-selected-b')]
-            if any(path.exists() for path in created):
+            if any(path.exists() for path in created) or stored_passes.exists():
                 raise ValueError('Slot asset identity already exists; no files were changed')
             owns_target = False
+            owns_passes = False
+            pass_stage = None
             try:
                 with source.open('rb') as inp, target.open('xb') as out:
                     owns_target = True
@@ -124,11 +134,22 @@ class SlotStore:
                     out.flush()
                     os.fsync(out.fileno())
                 make_thumbnails(entry)
+                if write_passes is not None:
+                    pass_stage = Path(mkdtemp(prefix='.passes-', dir=self.root))
+                    entry['pass_storage'] = 1 if write_passes(pass_stage) else 0
+                    if entry['pass_storage']:
+                        os.replace(pass_stage, stored_passes)
+                        pass_stage = None
+                        owns_passes = True
                 self.commit({'version': 1, 'slots': [entry, *entries], 'reference': entry['id'] if assign_reference else reference})
             except Exception:
                 if owns_target:
                     for path in created:
                         path.unlink(missing_ok=True)
+                if pass_stage is not None:
+                    rmtree(pass_stage, ignore_errors=True)
+                if owns_passes:
+                    rmtree(stored_passes, ignore_errors=True)
                 raise
             return entry, True
 

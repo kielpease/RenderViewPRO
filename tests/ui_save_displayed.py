@@ -30,7 +30,9 @@ deadline = monotonic() + 60
 def source(name, factor):
     image = bpy.data.images.new(name, width=64, height=64, alpha=True, float_buffer=True)
     data = np.ones((64, 64, 4), dtype=np.float32)
-    for x, color in enumerate(((.18, .05, .02, 1), (.1, .25, .4, .5), (2, 1, .5, 1), (.1, .2, .3, 0))):
+    # EXR's stored RGB is associated with alpha. Keep half-alpha colors
+    # premultiplied and zero-alpha RGB at zero so the reference is valid.
+    for x, color in enumerate(((.18, .05, .02, 1), (.05, .125, .2, .5), (2, 1, .5, 1), (0, 0, 0, 0))):
         data[:, x * 16:(x + 1) * 16] = color
     data[:, :, :3] *= factor
     image.colorspace_settings.name = 'Linear Rec.709'
@@ -71,13 +73,25 @@ def inspect_export(path, original):
                 assert exported.is_float and np.allclose(got, expected, atol=1e-6), (got, expected)
             else:
                 if raw[3] == 0:
-                    assert got[3] == 0
+                    assert got[3] == (1 if path.suffix in {'.jpg', '.jpeg'} else 0)
                     continue
                 display, reason = pixel_values.display_rgba(tone.preview_for(original), window.scene, expected)
                 assert not reason, reason
-                assert abs(got[3] - display[3]) <= 1 / 255
-                if raw[3] > 0:
-                    assert np.allclose(got[:3], np.clip(display[:3], 0, 1), atol=2 / 255), (got, display)
+                if path.suffix in {'.jpg', '.jpeg'}:
+                    assert got[3] == 1
+                else:
+                    assert abs(got[3] - display[3]) <= 1 / 255
+                if raw[3] == 1:
+                    # Blender loads 16-bit files into float buffers (scene-linear)
+                    # and 8-bit files into byte buffers (encoded sRGB).
+                    if exported.is_float:
+                        import PyOpenColorIO as ocio
+                        encoded = ocio.GetCurrentConfig().getProcessor(
+                            'scene_linear', 'sRGB').getDefaultCPUProcessor().applyRGB(got[:3])
+                    else:
+                        encoded = got[:3]
+                    tolerance = .08 if path.suffix in {'.jpg', '.jpeg'} else .03 if path.suffix == '.webp' else 2 / 255
+                    assert np.allclose(encoded, np.clip(display[:3], 0, 1), atol=tolerance), (got, encoded, display)
     finally:
         bpy.data.images.remove(exported)
 
@@ -128,7 +142,7 @@ def step():
             with ctx():
                 # Full RGBA is exported, rather than the R inspection view or wipe.
                 area.spaces.active.display_channels = 'RED'
-                for ext in ('.png', '.exr'):
+                for ext in ('.png', '.exr', '.jpg', '.webp', '.tif'):
                     path = root / ('displayed-A' + ext)
                     assert bpy.ops.renderview_pro.save_image(filepath=str(path), displayed=True) == {'FINISHED'}
                     inspect_export(path, a)

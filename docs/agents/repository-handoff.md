@@ -17,9 +17,35 @@ release-082-reference.log; exact-ZIP install/uninstall in stable-082-package.log
 Prior M5 screenshot/export/Undo/interaction evidence remains applicable.
 
 Stable 0.0.82 includes Levels/histogram, linked A/B preview, Save Displayed and
-wipe/region affordances; current PNG is 8-bit and EXR 32-bit float. M6 JPG/WEBP/
-TIFF/16-bit PNG remain planning only. Independent A/B is deferred to M7; editable
-recipe persistence/metadata to optional M8. Source remains independent of Toolbar.
+wipe/region affordances; its PNG export is 8-bit and EXR is 32-bit float. M6
+format expansion is now the active first task: source code supports PNG 16-bit,
+TIFF 16-bit, EXR 32-bit, JPEG 8-bit RGB, and WebP 8-bit RGBA for Open/slot import
+and save routes. Blender 5.2.5 LTS API/encoder probes confirmed available format
+settings and actual PNG/TIFF bit depths. Render save dialogs now suggest the
+current `.blend` basename, falling back to the scene name for unsaved projects;
+imported images retain their source filename. The focused `tests/ui_save_dialog.py`
+check passes Save Original, format conversion and Save As with this filename.
+`tests/export_formats.py` and
+`tests/ui_save_displayed.py` pass, including encoded-bit-depth headers, color/alpha
+checks, suffix aliases, selector enums, source protection, overwrite behavior and
+byte-copy preservation. `tests/ui_open_dialog.py` passes after making its mocked
+Windows/Blender dialog routing explicit; the Blender File View exercised PNG,
+EXR, JPEG, WebP, TIFF, All filters, selection, cancel and preservation. The
+development ZIP passes extension validation and isolated install/enable/uninstall
+smoke testing. Native Windows picker interaction still needs manual verification.
+This local work is not in the approved stable ZIP. M6 kept-pass persistence is
+also in progress: Keep stages pass EXRs and a manifest beside the slot, selection
+restores the pass menu, and missing/corrupt pass data leaves Combined available.
+Cycles and EEVEE integration, partial-write rollback, temporary-to-project
+migration, slot-removal recovery and a two-process Blender restart round trip
+pass. Capacity replacement also passes with pass-sidecar restore and displaced
+asset retention. A synthetic eight-visible-plus-one-displaced fixture totals
+26,511 bytes; it is not representative of production render sizes. Since
+replacement/removal retains assets, repeated use can grow storage without a
+bound. A cleanup/recovery policy and real pass-size review remain open.
+Independent A/B remains M7. Optional layered PSD export is now recorded under M8,
+with multilayer EXR retained as the fidelity format. Source remains independent of
+Toolbar.
 
 Published and publicly verified:
 - Source: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.82 (2026-12-29T21:53:12Z).
@@ -35,7 +61,39 @@ fast-forwarded into main; subsequent source changes only document publication.
 Fetch/compare final source main before completion. No production installations
 were modified. User exposure4_01.exr and exposure4_02.exr remain untracked/local
 and were deliberately excluded; all intended development/release files are saved.
-M6 export-format expansion remains the next authorized plan, not shipped code.
+M6 export-format expansion is in progress locally; no M6 code is shipped or stable.
+Local Blender 5.2.5 LTS (`5f2fd03c4701`) checks: `tests/export_formats.py` passed
+PNG16/TIFF16/JPEG/WebP/EXR encoders, suffix aliases and registered format selectors;
+`tests/ui_save_dialog.py` passed `.blend` basename defaults for Save Original,
+conversion and Save As. `tests/ui_save_displayed.py` passed all five output formats and existing protection
+checks; `tests/ui_open_dialog.py` passed the Blender File View filter stage,
+selection, cancel and preservation checks. Extension validation and
+`tests/package_smoke.py` passed. `tests/slot_store_probe.py` passed pass EXR/
+manifest round-trip, missing-pass recovery and transaction rollback.
+`tests/ui_render_passes.py` passed kept-pass selection/reload in Cycles and EEVEE.
+`tests/slots_migration_probe.py` passed pass-sidecar migration and rollback.
+`tests/pass_storage_restart.py` passed create/verify in separate Blender
+processes. `tests/slot_store_probe.py` passed pass-aware capacity replacement;
+the synthetic library fixture totals 26,511 bytes, with displaced assets
+retained for recovery. Native Windows picker interaction and a real-render
+storage review remain open. Development archive:
+`dist/renderview_pro-0.0.82.zip`; stable/renderview_pro-0.0.82.zip was not touched.
+M8 optional enhancement now includes layered PSD export for multipass renders,
+subject to validating the available encoder and each pass's data/bit-depth limits.
+
+# Owner review before M6 — 2026-12-29
+
+The owner reviewed and approved M5, including Levels, histogram, linked A/B,
+Save Displayed and the 0.0.82 interaction polish. Current Render Info, Pixel
+Inspector, region tools and Live EEVEE Preview are accepted; their old follow-up
+items are closed. Existing platform/engine limitations remain documented as
+unverified behavior, not active feature requests. Custom compositor pass capture
+is out of scope. The owner requested persistent captured auxiliary passes in
+kept slots; add that work to M6 alongside format expansion and production-beta
+validation. The approved stable ZIP remains unchanged. M6 source, test and agenda
+changes are preserved on development/m6-production-beta. They are not a stable
+promotion; the pre-existing tests/TempScene01.blend edit remains local and is
+excluded from the commit.
 
 # Save Displayed baseline, 0.0.81
 

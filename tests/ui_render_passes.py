@@ -148,6 +148,29 @@ def check():
                 assert bpy.ops.renderview_pro.render_pass(index=names.index(('Second.Layer', 'Normal'))) == {'FINISHED'}
             normal, _ = viewer.pixel_inspector.source_image(area.spaces.active)
             assert normal.colorspace_settings.is_data and normal[viewer.image_info.INFO]['View layer'] == 'Second.Layer'
+            with bpy.context.temp_override(window=window, area=area, region=region):
+                assert bpy.ops.renderview_pro.keep() == {'FINISHED'}
+            entry = viewer.slots._store.data['slots'][0]
+            assert entry['pass_storage'] == 1
+            pass_dir = viewer.slots._store.pass_path(entry)
+            assert (pass_dir / 'manifest.json').is_file()
+            assert len(list(pass_dir.glob('pass-*.exr'))) == len(session.passes.outputs)
+            viewer.slots.select(entry['id'])
+            kept_passes = viewer.slots.selected_passes()
+            assert kept_passes is not None and len(kept_passes.outputs) == len(session.passes.outputs)
+            kept_depth = next(index for index, (_, name, _, _) in enumerate(kept_passes.outputs) if name == 'Depth')
+            with bpy.context.temp_override(window=window, area=area, region=region):
+                assert bpy.ops.renderview_pro.render_pass(index=kept_depth) == {'FINISHED'}
+            kept_raw, _reason = viewer.pixel_inspector.source_image(area.spaces.active)
+            assert kept_raw is not None and kept_raw[viewer.image_info.INFO]['Pass'] == 'Depth'
+            assert tuple(viewer._display_image().size) == tuple(viewer.slots.selected_image().size)
+            viewer.slots.current()
+            assert viewer.slots.selected_image() is None and viewer._active_pass_capture() is session.passes
+            viewer.slots.select(entry['id'])
+            reloaded_passes = viewer.slots.selected_passes()
+            assert reloaded_passes is not None and reloaded_passes is not kept_passes
+            assert all(Path(path).is_file() for _, _, _, path in reloaded_passes.outputs)
+            viewer.slots.current()
             if engine == 'CYCLES':
                 scene.view_layers[0].use_pass_cryptomatte_object = True
                 scene.view_layers[0].use_pass_cryptomatte_material = True
@@ -193,6 +216,7 @@ def check():
                    f'unchanged Combined, raw Depth {depth:.6g} and mapped preview, actual layer/Normal selection, '
                    'Depth and Normal changed inside the region and matched exactly outside, '
                    'disabled Normal marked stale, pass catalog refresh after pass edits, '
+                   'Keep persisted auxiliary pass EXRs and manifest, slot selection reloaded and displayed Depth, '
                    'Cryptomatte Object/Material capture and raw selection where Cycles supports it, '
                    'user compositor untouched.')
             return None

@@ -13,7 +13,7 @@ import bpy
 
 
 from . import image_export, image_info
-from . import image_refs
+from . import image_refs, render_passes
 from .slot_store import SlotStore, FullError, atomic_json
 
 _in_viewer = _current_source = _refresh = _preferences = None
@@ -25,6 +25,9 @@ _image = None
 _shown = False
 drawer_width = 320
 _drawer_module = None
+_pass_for_image = None
+_selected_passes = None
+_pass_error = ''
 _last_note_check = 0
 error = ''
 
@@ -112,10 +115,18 @@ def ensure():
                 if destination.data['slots']:
                     raise ValueError('The destination library changed; temporary slots were retained')
                 created = []
+                created_directories = []
                 try:
                     for entry in _store.data['slots']:
-                        for source in [_store.path(entry), *[_store.thumb(entry,s) for s in ('','-selected','-b','-selected-b')]]:
-                            target = destination.root / source.name
+                        assets = [_store.path(entry), *[_store.thumb(entry,s) for s in ('','-selected','-b','-selected-b')]]
+                        pass_directory = _store.pass_path(entry)
+                        if pass_directory.is_dir():
+                            assets.extend(path for path in pass_directory.rglob('*') if path.is_file())
+                        for source in assets:
+                            target = destination.root / source.relative_to(_store.root)
+                            if not target.parent.exists():
+                                target.parent.mkdir(parents=True)
+                                created_directories.append(target.parent)
                             with source.open('rb') as inp, target.open('xb') as out:
                                 created.append(target)
                                 copyfileobj(inp,out)
@@ -125,6 +136,11 @@ def ensure():
                 except Exception:
                     for target in created:
                         target.unlink(missing_ok=True)
+                    for directory in reversed(created_directories):
+                        try:
+                            directory.rmdir()
+                        except OSError:
+                            pass
                     raise
         current()
         _store, _project = destination, key
@@ -184,9 +200,13 @@ def handle_event(context,window,area,event):
 
 
 def current(flush=True):
-    global _selected, _image
+    global _selected, _image, _selected_passes, _pass_error
     if flush:
         sync_notes()
+    if _selected_passes is not None:
+        _selected_passes.close()
+        _selected_passes = None
+    _pass_error = ''
     _selected = None
     previous, _image = _image, None
     if previous is not None:
@@ -197,7 +217,7 @@ def current(flush=True):
 
 
 def select(identity):
-    global _selected, _image
+    global _selected, _image, _selected_passes, _pass_error
     store = ensure()
     sync_notes()
     entry = next((e for e in store.data['slots'] if e['id'] == identity), None)
@@ -218,11 +238,30 @@ def select(identity):
     except Exception:
         bpy.data.images.remove(image)
         raise
+    capture = None
+    capture_error = ''
+    if entry.get('pass_storage', 0):
+        try:
+            capture = render_passes.PassCapture.from_persisted(store.pass_path(entry))
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as failure:
+            capture_error = f'Kept pass data unavailable: {failure}'
     previous = _image
+    previous_passes = _selected_passes
     _selected, _image = identity, image
+    _selected_passes, _pass_error = capture, capture_error
     _refresh(preserve_origin=True)
     if previous is not None:
         image_refs.remove(previous)
+    if previous_passes is not None:
+        previous_passes.close()
+
+
+def selected_passes():
+    return _selected_passes
+
+
+def selected_pass_error():
+    return _pass_error
 
 
 def _update_selected_label():
@@ -311,9 +350,11 @@ def keep(context, replace_oldest=False, expected_victim=None, *, image=None, ass
         raise ValueError('This image has no captured revision identity')
     metadata.update(_view_as_render=image.use_view_as_render, _color_space=image.colorspace_settings.name)
     source = bpy.path.abspath(image.filepath, library=image.library)
+    pass_capture = _pass_for_image(image) if _pass_for_image is not None else None
     entry, added = store.keep(source, revision, metadata, image.get(image_info.NOTE, ''),
         lambda entry: _thumbnails(image, context.scene, store, entry),
-        replace_oldest=replace_oldest,expected_victim=expected_victim,assign_reference=assign_reference)
+        replace_oldest=replace_oldest,expected_victim=expected_victim,assign_reference=assign_reference,
+        write_passes=pass_capture.persist if pass_capture is not None and pass_capture.outputs else None)
     if _drawer_module is not None:
         _drawer_module.clear()
         if _shown:
@@ -582,9 +623,11 @@ CLASSES = (RENDERVIEWPRO_OT_keep, RENDERVIEWPRO_OT_slot_select, RENDERVIEWPRO_OT
            RENDERVIEWPRO_OT_compare, RENDERVIEWPRO_OT_slots_toggle, RENDERVIEWPRO_OT_slot_action)
 
 
-def register(in_viewer, current_source, refresh, preferences):
+def register(in_viewer, current_source, refresh, preferences, pass_for_image=None):
     global _in_viewer, _current_source, _refresh, _preferences, _shown, drawer_width, _drawer_module
+    global _pass_for_image
     _in_viewer, _current_source, _refresh, _preferences = in_viewer,current_source,refresh,preferences
+    _pass_for_image = pass_for_image
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     from . import slot_drawer
@@ -610,7 +653,7 @@ def reset(flush=True):
 
 
 def unregister():
-    global _temporary, _drawer_module
+    global _temporary, _drawer_module, _pass_for_image
     if _drawer_module is not None:
         _drawer_module.unregister()
         _drawer_module = None
@@ -624,3 +667,4 @@ def unregister():
         _temporary = None
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
+    _pass_for_image = None

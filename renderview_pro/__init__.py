@@ -170,18 +170,33 @@ def _display_image():
     return levels_adjustments.preview_for(_base_display_image())
 
 
+def _active_pass_capture():
+    return slots.selected_passes() if slots.selected_image() is not None else _session.passes
+
+
+def _active_pass_base_image():
+    return slots.selected_image() or _session.image
+
+
 def _base_display_image():
     _discard_removed_images()
     if _session.region_job is not None:
         return _session.image
-    if _session.status != 'Rendering' and slots.selected_image() is not None:
-        return slots.selected_image()
+    selected_slot = slots.selected_image() if _session.status != 'Rendering' else None
+    if selected_slot is not None:
+        capture = slots.selected_passes()
+        if capture is not None and capture.selected >= 0:
+            preview = capture.displayed()
+            if preview is not None:
+                return preview
+        return selected_slot
     if _current_cleared and _session.status != 'Rendering':
         return _session.image
     if _opened_image is not None and _session.status != 'Rendering':
         return _opened_image
-    if _session.scene is None and _session.passes and not comparison.enabled():
-        preview = _session.passes.displayed()
+    capture = _active_pass_capture()
+    if _session.scene is None and capture and not comparison.enabled():
+        preview = capture.displayed()
         if preview is not None:
             return preview
     if _session.status in {"Cancelled", "Render failed", "Capture failed"} and _session.image:
@@ -196,6 +211,31 @@ def _current_source():
     if _session.scene is not None:
         return None
     return _opened_image if _opened_image is not None else _session.image
+
+
+def _passes_for_image(image):
+    return _session.passes if image is _session.image else None
+
+
+def _default_save_stem(image, scene, *, project_path=None):
+    """Choose the blend-file name for renders, and the source name for imports."""
+    metadata = image.get(image_info.INFO, {})
+    try:
+        scene_name = metadata.get('Scene')
+        recorded_project = metadata.get('Project', '')
+    except AttributeError:
+        scene_name = recorded_project = ''
+    if scene_name:
+        project_path = project_path if project_path is not None else bpy.data.filepath
+        project_path = project_path or recorded_project
+        if project_path and project_path != 'Unsaved project':
+            project_stem = Path(project_path).stem
+            if project_stem:
+                return bpy.path.clean_name(project_stem) or 'Scene'
+        return bpy.path.clean_name(scene_name) or 'Scene'
+    if image == _session.image or image.source != 'FILE':
+        return bpy.path.clean_name(scene.name) or 'Scene'
+    return Path(bpy.path.abspath(image.filepath, library=image.library)).stem or 'image'
 
 
 def _clear_levels_previews():
@@ -994,18 +1034,21 @@ class RENDERVIEWPRO_OT_render_pass(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return (_in_viewer(context) and _session.scene is None and _session.passes is not None
-                and _session.image is not None and _opened_image is None)
+        capture = _active_pass_capture()
+        return (_in_viewer(context) and _session.scene is None and capture is not None
+                and _active_pass_base_image() is not None)
 
     def execute(self, context):
-        capture = _session.passes
+        capture = _active_pass_capture()
+        combined = _active_pass_base_image()
+        if capture is None or combined is None:
+            return {'CANCELLED'}
         if self.index >= len(capture.outputs):
             return {'CANCELLED'}
         try:
-            slots.current()
             comparison.disable()
             region_render.stop_editing()
-            capture.select(self.index, _session.image)
+            capture.select(self.index, combined)
         except (OSError, RuntimeError, ValueError) as error:
             self.report({'ERROR'}, f'Could not show render pass: {error}')
             return {'CANCELLED'}
@@ -1025,9 +1068,11 @@ class RENDERVIEWPRO_PT_render_passes(bpy.types.Panel):
         return _in_viewer(context)
 
     def draw(self, context):
-        capture = _session.passes
+        selected_slot = slots.selected_image()
+        capture = slots.selected_passes() if selected_slot is not None else _session.passes
+        combined = selected_slot if selected_slot is not None else _session.image
         layout = self.layout
-        if capture and _session.scene is None and (capture.outputs or capture.stale):
+        if capture and _session.scene is None and combined is not None and (capture.outputs or capture.stale):
             layout.operator('renderview_pro.render_pass', text=f'{capture.primary_layer} · Combined',
                             icon='CHECKMARK' if capture.selected == -1 else 'NONE').index = -1
             for index, (layer, name, _, _path) in enumerate(capture.outputs):
@@ -1040,6 +1085,11 @@ class RENDERVIEWPRO_PT_render_passes(bpy.types.Panel):
                 stale.enabled = False
                 for layer, name, _kind in capture.stale:
                     stale.label(text=f'{layer} · {name} (Stale)')
+        elif selected_slot is not None:
+            if slots.selected_pass_error():
+                layout.label(text=slots.selected_pass_error(), icon='ERROR')
+            else:
+                layout.label(text='No stored auxiliary passes')
         else:
             layout.label(text=_session.pass_status or 'Render a full frame in the viewer')
 
@@ -1143,9 +1193,9 @@ def _update_image_file_type(operator, context):
     """Synchronize bottom-panel changes through public file-browser properties."""
     opening = hasattr(operator, 'file_filter')
     if opening:
-        pattern = {'ALL': '*.png;*.exr', 'PNG': '*.png', 'OPEN_EXR': '*.exr'}[operator.file_filter]
+        pattern = image_export.OPEN_FILTER_GLOBS[operator.file_filter]
     else:
-        pattern = '*' + image_export.FORMAT_EXTENSIONS[operator.file_format]
+        pattern = image_export.FORMAT_GLOBS[operator.file_format]
         if operator.filepath and not operator.filepath.endswith(('\\', '/')):
             operator.filepath = str(image_export.export_path(operator.filepath, operator.file_format))
     operator.filter_glob = pattern
@@ -1164,22 +1214,25 @@ def _update_image_file_type(operator, context):
 class RENDERVIEWPRO_OT_open_image(bpy.types.Operator, ImportHelper):
     bl_idname = "renderview_pro.open_image"
     bl_label = "Open Image"
-    bl_description = "Open a PNG or single-layer EXR in this viewer (Ctrl+O)"
+    bl_description = "Open a PNG, OpenEXR, JPEG, WebP, or TIFF image in this viewer (Ctrl+O)"
     target:bpy.props.EnumProperty(items=(('A','Open as A','Replace the current image with protection'),
         ('SLOT','Open into Slot','Keep the imported image in a new slot; preserve A and B'),
         ('B','Open as B','Keep the imported image as reference B; preserve A')),default='A',options={'HIDDEN','SKIP_SAVE'})
     approved:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
     expected_current:bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
     check_current:bpy.props.BoolProperty(default=False,options={'HIDDEN','SKIP_SAVE'})
-    filter_glob: bpy.props.StringProperty(default="*.png;*.exr", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default=image_export.ALL_FORMAT_GLOBS, options={'HIDDEN'})
     file_filter: bpy.props.EnumProperty(name="File Type", items=(
-        ('ALL', "PNG and OpenEXR", "Show supported PNG and EXR images"),
+        ('ALL', "All Supported", "Show PNG, OpenEXR, JPEG, WebP, and TIFF images"),
         ('PNG', "PNG (.png)", "Show PNG images"),
         ('OPEN_EXR', "OpenEXR (.exr)", "Show OpenEXR images"),
+        ('JPEG', "JPEG (.jpg, .jpeg)", "Show JPEG images"),
+        ('WEBP', "WebP (.webp)", "Show WebP images"),
+        ('TIFF', "TIFF (.tif, .tiff)", "Show TIFF images"),
     ), default='ALL', update=_update_image_file_type)
 
     def check(self, context):
-        pattern = {'ALL': '*.png;*.exr', 'PNG': '*.png', 'OPEN_EXR': '*.exr'}[self.file_filter]
+        pattern = image_export.OPEN_FILTER_GLOBS[self.file_filter]
         changed = self.filter_glob != pattern
         self.filter_glob = pattern
         return changed
@@ -1221,8 +1274,8 @@ class RENDERVIEWPRO_OT_open_image(bpy.types.Operator, ImportHelper):
             self.report({'ERROR'},'Current A changed while choosing a file; choose Open again')
             return {'CANCELLED'}
         path = Path(bpy.path.abspath(self.filepath))
-        if path.suffix.lower() not in {'.png', '.exr'} or not path.is_file():
-            self.report({'ERROR'}, "Choose an existing PNG or EXR file")
+        if image_export.format_for_path(path) is None or not path.is_file():
+            self.report({'ERROR'}, "Choose an existing supported PNG, OpenEXR, JPEG, WebP, or TIFF file")
             return {'CANCELLED'}
         image = None
         try:
@@ -1316,25 +1369,28 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
     @classmethod
     def description(cls, context, properties):
         if properties.displayed:
-            return 'Save Displayed: full RGBA with Levels; PNG bakes the sRGB view, EXR retains adjusted linear HDR'
-        return 'Save the source image; select PNG or EXR (Ctrl+S)' if properties.original else 'Save an image copy as PNG or EXR'
+            return 'Save the displayed image with Levels in PNG, OpenEXR, JPEG, WebP, or TIFF format'
+        return 'Save the source image or convert it to PNG, OpenEXR, JPEG, WebP, or TIFF (Ctrl+S)' if properties.original else 'Save an image copy as PNG, OpenEXR, JPEG, WebP, or TIFF'
     filepath: bpy.props.StringProperty(subtype='FILE_PATH', options={'HIDDEN', 'SKIP_SAVE'})
     check_extension = False
     filename_ext = ""
-    filter_glob: bpy.props.StringProperty(default="*.png;*.exr", options={'HIDDEN'})
+    filter_glob: bpy.props.StringProperty(default=image_export.ALL_FORMAT_GLOBS, options={'HIDDEN'})
     displayed: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     original: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     overwrite: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     file_format: bpy.props.EnumProperty(name="File Format", items=(
-        ('PNG', "PNG (.png)", "8-bit RGBA PNG with display color conversion"),
+        ('PNG', "PNG (.png)", "16-bit RGBA PNG with display color conversion"),
         ('OPEN_EXR', "OpenEXR (.exr)", "32-bit float RGBA OpenEXR"),
+        ('JPEG', "JPEG (.jpg)", "8-bit RGB JPEG; alpha is discarded"),
+        ('WEBP', "WebP (.webp)", "8-bit RGBA WebP"),
+        ('TIFF', "TIFF (.tif)", "16-bit RGBA TIFF"),
     ), default='PNG', update=_update_image_file_type)
 
     def check(self, context):
-        extension = image_export.FORMAT_EXTENSIONS[self.file_format]
+        pattern = image_export.FORMAT_GLOBS[self.file_format]
         path = str(image_export.export_path(self.filepath, self.file_format)) if self.filepath else ''
-        changed = self.filter_glob != '*' + extension or path != self.filepath
-        self.filter_glob = '*' + extension
+        changed = self.filter_glob != pattern or path != self.filepath
+        self.filter_glob = pattern
         self.filepath = path
         return changed
 
@@ -1353,9 +1409,11 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
             return {'CANCELLED'}
         source = Path(bpy.path.abspath(image.filepath, library=image.library))
         self.overwrite = False
-        self.file_format = 'OPEN_EXR' if self.original and source.suffix.lower() == '.exr' else 'PNG'
-        stem = 'render' if image == _session.image else (source.stem or 'image')
-        self.filepath = f"{stem}-{'displayed' if self.displayed else 'copy'}{image_export.FORMAT_EXTENSIONS[self.file_format]}"
+        source_format = image_export.format_for_path(source)
+        self.file_format = source_format if self.original and source_format is not None else 'PNG'
+        stem = _default_save_stem(image, context.scene)
+        suffix = '-displayed' if self.displayed else ('-copy' if not self.original else '')
+        self.filepath = f"{stem}{suffix}{image_export.FORMAT_EXTENSIONS[self.file_format]}"
         directory = bpy.path.abspath('//') if image == _session.image else str(source.parent)
         if not _use_windows_file_dialogs(context):
             self.filepath = str(Path(directory) / self.filepath)
@@ -1367,7 +1425,7 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
                 owner=_viewer_size.handle, filename=self.filepath,
                 file_format=self.file_format,
                 displayed=self.displayed,
-                title="Save Displayed - PNG view / EXR linear" if self.displayed else "Save Original — RenderView PRO" if self.original else "Save As — RenderView PRO",
+                title="Save Displayed — RenderView PRO" if self.displayed else "Save Original — RenderView PRO" if self.original else "Save As — RenderView PRO",
                 directory=directory,
             )
         except OSError as error:
@@ -1396,7 +1454,8 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
         # Keep direct EXEC calls compatible with extension-based exports.
         # Native dialog results already include the approved path and format.
         if not self.properties.is_property_set('file_format'):
-            self.file_format = 'OPEN_EXR' if destination.suffix.lower() == '.exr' or (not destination.suffix and self.original and source.suffix.lower() == '.exr') else 'PNG'
+            self.file_format = image_export.format_for_path(destination) or (
+                image_export.format_for_path(source) if self.original else None) or 'PNG'
         destination = image_export.export_path(str(destination), self.file_format)
         try:
             if destination.exists() and not self.overwrite:
@@ -1411,9 +1470,10 @@ class RENDERVIEWPRO_OT_save_image(bpy.types.Operator, ExportHelper):
                 if self.original or self.save_current or self.open_after or self.clear_after:
                     raise ValueError('Save Displayed exports a copy; use Save Original for protected Open/Clear actions')
                 image_export.save_displayed(image, context.scene, destination, overwrite=self.overwrite)
-            elif self.original and destination.suffix.lower() == source.suffix.lower():
-                if image.source != 'FILE' or source.suffix.lower() not in {'.png', '.exr'}:
-                    raise ValueError("No PNG or EXR original is available")
+            elif (self.original and image_export.format_for_path(source) == self.file_format
+                  and destination.suffix.lower() == source.suffix.lower()):
+                if image.source != 'FILE' or image_export.format_for_path(source) is None:
+                    raise ValueError('No supported original image file is available')
                 image_export.copy_new(source, destination, overwrite=self.overwrite)
             else:
                 image_export.save_as(image, context.scene, destination, overwrite=self.overwrite)
@@ -1457,8 +1517,12 @@ class RENDERVIEWPRO_PT_save_format(bpy.types.Panel):
         else:
             self.layout.prop(op, 'file_format', text="Format")
             if op.displayed:
-                self.layout.label(text='PNG: sRGB view + Levels' if op.file_format == 'PNG' else 'EXR: scene-linear HDR + Levels')
-                self.layout.label(text='Full RGBA image; transparency retained')
+                if op.file_format == 'OPEN_EXR':
+                    description = '32-bit scene-linear HDR + Levels'
+                else:
+                    description = f'{image_export.FORMAT_LABELS[op.file_format]} · sRGB view + Levels'
+                self.layout.label(text=description)
+                self.layout.label(text='JPEG discards alpha; other listed formats retain it')
 
 
 class RENDERVIEWPRO_OT_confirm_overwrite(bpy.types.Operator):
@@ -1791,11 +1855,16 @@ def _draw_header(self, context):
         else:
             row.operator("renderview_pro.channel", text=label, icon=icon,
                          depress=current_channel == channel).channel = channel
-    if not active and _opened_image is None and slots.selected_image() is None and _session.image is not None:
-        capture = _session.passes
+    selected_slot = slots.selected_image()
+    has_pass_base = selected_slot is not None or (_opened_image is None and _session.image is not None)
+    if not active and has_pass_base:
+        capture = slots.selected_passes() if selected_slot is not None else _session.passes
         pass_name = capture.outputs[capture.selected][1] if capture and capture.selected >= 0 else 'Combined'
-        row.separator(factor=0.6)
-        row.popover(panel='RENDERVIEWPRO_PT_render_passes', text=pass_name)
+        if capture is not None or (selected_slot is not None and slots.selected_pass_error()):
+            row.separator(factor=0.6)
+            if capture is None:
+                pass_name = 'Passes unavailable'
+            row.popover(panel='RENDERVIEWPRO_PT_render_passes', text=pass_name)
     self.layout.separator(factor=1.65)
     row = self.layout.row(align=True)
     row.operator("renderview_pro.fit", text="", icon_value=_toolbar_icons['fit'].icon_id)
@@ -1967,7 +2036,7 @@ def register():
     comparison.register(_viewer_area,_current_source,_refresh_viewer)
     open_guard.register(_in_viewer,_current_source,_viewer_area)
     pixel_inspector.register(_viewer_area, _session, _handle_viewer_event)
-    slots.register(_in_viewer, _current_source, _refresh_viewer, _preferences)
+    slots.register(_in_viewer, _current_source, _refresh_viewer, _preferences, _passes_for_image)
     levels.register(_in_viewer)
     if bpy.app.background:
         return

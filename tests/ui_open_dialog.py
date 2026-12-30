@@ -23,8 +23,9 @@ names = ('transparent-patches.png', 'hdr-patches.exr', None)
 
 def invoke_blender():
     with patch.object(viewer, '_preferences', return_value=SimpleNamespace(use_windows_save_dialog=False)):
-        with bpy.context.temp_override(window=window,area=area,region=region):
-            assert bpy.ops.renderview_pro.open_image('INVOKE_DEFAULT') == {'RUNNING_MODAL'}
+        with patch.object(viewer, '_use_windows_file_dialogs', return_value=False):
+            with bpy.context.temp_override(window=window,area=area,region=region):
+                assert bpy.ops.renderview_pro.open_image('INVOKE_DEFAULT', approved=True) == {'RUNNING_MODAL'}
 
 
 def native_checks():
@@ -49,21 +50,23 @@ def native_checks():
             before = area.spaces.active.image
             selected = str(ROOT / 'tests/images' / name) if name else None
             with patch.object(save_dialog,'choose_open',return_value=selected) as dialog:
-                result = bpy.ops.renderview_pro.open_image('INVOKE_DEFAULT')
+                with patch.object(viewer, '_use_windows_file_dialogs', return_value=True):
+                    result = bpy.ops.renderview_pro.open_image('INVOKE_DEFAULT', approved=True)
                 assert dialog.call_args.kwargs['owner'] == viewer._viewer_size.handle
             if name:
                 assert result == {'FINISHED'}
                 assert Path(area.spaces.active.image.filepath).name == name
             else:
-                assert result == {'CANCELLED'} and area.spaces.active.image == before
+                assert result == {'CANCELLED'} and area.spaces.active.image == before, result
         before = area.spaces.active.image
         with patch.object(save_dialog,'choose_open',side_effect=OSError('simulated dialog failure')):
-            try:
-                result = bpy.ops.renderview_pro.open_image('INVOKE_DEFAULT')
-            except RuntimeError as error:
-                assert 'simulated dialog failure' in str(error)
-            else:
-                assert result == {'CANCELLED'}
+            with patch.object(viewer, '_use_windows_file_dialogs', return_value=True):
+                try:
+                    result = bpy.ops.renderview_pro.open_image('INVOKE_DEFAULT', approved=True)
+                except RuntimeError as error:
+                    assert 'simulated dialog failure' in str(error)
+                else:
+                    assert result == {'CANCELLED'}
         assert area.spaces.active.image == before
 
 
@@ -105,7 +108,10 @@ def step():
             with bpy.context.temp_override(window=w,area=a):
                 assert viewer.RENDERVIEWPRO_PT_save_format.poll(bpy.context)
                 assert any(r.type == 'EXECUTE' and r.height > 60 for r in a.regions), 'Filename and File Type rows must both fit'
-                for fmt,pattern in (('PNG','*.png'),('OPEN_EXR','*.exr'),('ALL','*.png;*.exr')):
+                for fmt,pattern in (('PNG','*.png'),('OPEN_EXR','*.exr'),
+                                    ('JPEG','*.jpg;*.jpeg'),('WEBP','*.webp'),
+                                    ('TIFF','*.tif;*.tiff'),
+                                    ('ALL','*.png;*.exr;*.jpg;*.jpeg;*.webp;*.tif;*.tiff')):
                     previous_path = op.filepath
                     op.file_filter = fmt
                     assert op.filter_glob == pattern and op.filepath == previous_path

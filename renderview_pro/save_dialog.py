@@ -4,6 +4,8 @@ from ctypes import wintypes
 from pathlib import Path
 import sys
 
+from . import image_export
+
 
 class OPENFILENAMEW(ctypes.Structure):
     _fields_ = [
@@ -39,20 +41,30 @@ def choose(*, owner, filename, file_format, title, directory='', displayed=False
     # Leave the suggested name extensionless so switching Save as type always
     # supplies the chosen extension before Windows checks for an overwrite.
     suggested = Path(filename)
-    if suggested.suffix.lower() in {'.png', '.exr'}:
+    if suggested.suffix.lower() in image_export.FORMAT_EXTENSIONS_BY_SUFFIX:
         filename = str(suggested.with_suffix(''))
     buffer = ctypes.create_unicode_buffer(filename, 32768)
     options = OPENFILENAMEW()
     options.lStructSize = ctypes.sizeof(options)
     options.hwndOwner = owner or user32.GetActiveWindow()
-    options.lpstrFilter = ('PNG - sRGB view + Levels (*.png)\0*.png\0OpenEXR - linear HDR + Levels (*.exr)\0*.exr\0\0'
-                          if displayed else 'PNG (*.png)\0*.png\0OpenEXR (*.exr)\0*.exr\0\0')
-    options.nFilterIndex = 2 if file_format == 'OPEN_EXR' else 1
+    descriptions = {
+        'PNG': ('PNG - 16-bit RGBA + view' if displayed else 'PNG - 16-bit RGBA'),
+        'OPEN_EXR': ('OpenEXR - 32-bit linear HDR' if displayed else 'OpenEXR - 32-bit RGBA'),
+        'JPEG': 'JPEG - 8-bit RGB, no alpha',
+        'WEBP': 'WebP - 8-bit RGBA',
+        'TIFF': 'TIFF - 16-bit RGBA',
+    }
+    options.lpstrFilter = ''.join(
+        f'{descriptions[format_id]} ({image_export.FORMAT_GLOBS[format_id]})\0'
+        f'{image_export.FORMAT_GLOBS[format_id]}\0'
+        for format_id in image_export.FORMAT_EXTENSIONS
+    ) + '\0'
+    options.nFilterIndex = list(image_export.FORMAT_EXTENSIONS).index(file_format) + 1
     options.lpstrFile = ctypes.cast(buffer, wintypes.LPWSTR)
     options.nMaxFile = len(buffer)
     options.lpstrInitialDir = directory or None
     options.lpstrTitle = title
-    options.lpstrDefExt = 'exr' if file_format == 'OPEN_EXR' else 'png'
+    options.lpstrDefExt = image_export.FORMAT_EXTENSIONS[file_format].lstrip('.')
     # OVERWRITEPROMPT | HIDEREADONLY | NOCHANGEDIR | PATHMUSTEXIST |
     # EXPLORER | ENABLESIZING. Windows owns both dialogs and cancel behavior.
     options.Flags = 0x2 | 0x4 | 0x8 | 0x800 | 0x80000 | 0x800000
@@ -62,9 +74,10 @@ def choose(*, owner, filename, file_format, title, directory='', displayed=False
             raise OSError(f'Windows file dialog error 0x{error:04X}')
         return None
     suffix = Path(buffer.value).suffix.lower()
-    if suffix not in {'.png', '.exr'}:
-        raise OSError('Choose a PNG (.png) or OpenEXR (.exr) filename')
-    return buffer.value, 'OPEN_EXR' if suffix == '.exr' else 'PNG'
+    selected_format = image_export.format_for_path(buffer.value)
+    if selected_format is None:
+        raise OSError('Choose a supported PNG, OpenEXR, JPEG, WebP, or TIFF filename')
+    return buffer.value, selected_format
 
 
 def choose_open(*, owner, directory=''):
@@ -81,8 +94,12 @@ def choose_open(*, owner, directory=''):
     options = OPENFILENAMEW()
     options.lStructSize = ctypes.sizeof(options)
     options.hwndOwner = owner or user32.GetActiveWindow()
-    options.lpstrFilter = ('PNG and OpenEXR (*.png;*.exr)\0*.png;*.exr\0'
-                          'PNG (*.png)\0*.png\0OpenEXR (*.exr)\0*.exr\0\0')
+    options.lpstrFilter = (
+        f'All supported images ({image_export.ALL_FORMAT_GLOBS})\0{image_export.ALL_FORMAT_GLOBS}\0'
+        f'PNG (*.png)\0*.png\0OpenEXR (*.exr)\0*.exr\0'
+        f'JPEG (*.jpg;*.jpeg)\0*.jpg;*.jpeg\0WebP (*.webp)\0*.webp\0'
+        f'TIFF (*.tif;*.tiff)\0*.tif;*.tiff\0\0'
+    )
     options.nFilterIndex = 1
     options.lpstrFile = ctypes.cast(buffer, wintypes.LPWSTR)
     options.nMaxFile = len(buffer)

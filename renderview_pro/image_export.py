@@ -7,18 +7,49 @@ import os
 
 import bpy
 
-FORMAT_EXTENSIONS = {'PNG': '.png', 'OPEN_EXR': '.exr'}
+FORMAT_EXTENSIONS = {
+    'PNG': '.png',
+    'OPEN_EXR': '.exr',
+    'JPEG': '.jpg',
+    'WEBP': '.webp',
+    'TIFF': '.tif',
+}
+FORMAT_ALIASES = {'.jpeg': 'JPEG', '.tiff': 'TIFF'}
+FORMAT_EXTENSIONS_BY_SUFFIX = {suffix: format_id for format_id, suffix in FORMAT_EXTENSIONS.items()}
+FORMAT_EXTENSIONS_BY_SUFFIX.update(FORMAT_ALIASES)
+FORMAT_GLOBS = {
+    format_id: ';'.join('*' + suffix for suffix in (canonical, *(
+        alias for alias, alias_format in FORMAT_ALIASES.items() if alias_format == format_id)))
+    for format_id, canonical in FORMAT_EXTENSIONS.items()
+}
+ALL_FORMAT_GLOBS = ';'.join(pattern for pattern in FORMAT_GLOBS.values())
+OPEN_FILTER_GLOBS = {'ALL': ALL_FORMAT_GLOBS, **FORMAT_GLOBS}
+FORMAT_DEPTHS = {'PNG': '16', 'OPEN_EXR': '32', 'JPEG': '8', 'WEBP': '8', 'TIFF': '16'}
+FORMAT_COLOR_MODES = {'JPEG': 'RGB'}
+FORMAT_LABELS = {
+    'PNG': 'PNG · 16-bit RGBA',
+    'OPEN_EXR': 'OpenEXR · 32-bit float RGBA',
+    'JPEG': 'JPEG · 8-bit RGB · no alpha',
+    'WEBP': 'WebP · 8-bit RGBA',
+    'TIFF': 'TIFF · 16-bit RGBA',
+}
 
 
 def export_path(filepath, file_format):
     """Keep the filename consistent with the explicitly selected format."""
     path = Path(filepath)
     extension = FORMAT_EXTENSIONS[file_format]
-    if path.suffix.lower() == extension:
+    current_format = FORMAT_EXTENSIONS_BY_SUFFIX.get(path.suffix.lower())
+    if current_format == file_format:
         return path
-    if path.suffix.lower() in FORMAT_EXTENSIONS.values():
+    if current_format is not None:
         return path.with_suffix(extension)
     return path.with_name(path.name + extension)
+
+
+def format_for_path(filepath):
+    """Return the supported Blender image format for a path suffix."""
+    return FORMAT_EXTENSIONS_BY_SUFFIX.get(Path(filepath).suffix.lower())
 
 
 @contextmanager
@@ -26,15 +57,18 @@ def image_format(scene, suffix, *, follow_scene=False):
     settings = scene.render.image_settings
     keys = ('media_type', 'file_format', 'color_mode', 'color_depth', 'use_exr_interleave', 'exr_codec', 'color_management')
     previous = [getattr(settings, key) for key in keys]
+    format_id = FORMAT_EXTENSIONS_BY_SUFFIX.get(suffix.lower())
+    if format_id is None:
+        raise ValueError(f'Unsupported image extension: {suffix}')
     try:
         if follow_scene:
             settings.color_management = 'FOLLOW_SCENE'
         settings.media_type = 'IMAGE'
-        settings.file_format = 'PNG' if suffix == '.png' else 'OPEN_EXR'
-        settings.color_mode = 'RGBA'
-        settings.color_depth = '8' if suffix == '.png' else '32'
+        settings.file_format = format_id
+        settings.color_mode = FORMAT_COLOR_MODES.get(format_id, 'RGBA')
+        settings.color_depth = FORMAT_DEPTHS[format_id]
         settings.use_exr_interleave = False
-        if suffix == '.exr':
+        if format_id == 'OPEN_EXR':
             settings.exr_codec = 'ZIP'
         yield
     finally:
@@ -69,8 +103,8 @@ def copy_new(source, destination, *, overwrite=False):
 
 def save_as(image, scene, destination, *, overwrite=False, render_view=None, follow_scene=False):
     suffix = destination.suffix.lower()
-    if suffix not in {'.png', '.exr'}:
-        raise ValueError("Use a .png or .exr extension")
+    if suffix not in FORMAT_EXTENSIONS_BY_SUFFIX:
+        raise ValueError('Use a supported PNG, OpenEXR, JPEG, WebP, or TIFF extension')
     if destination.exists() and not overwrite:
         raise FileExistsError("Destination already exists")
     # File imports use the standard display transform; captured renders
@@ -95,9 +129,9 @@ def save_as(image, scene, destination, *, overwrite=False, render_view=None, fol
 def save_displayed(image, scene, destination, *, overwrite=False):
     """Export full active RGBA + Levels, independently of UI/channel/wipe overlays.
 
-    PNG: 8-bit SDR sRGB with scene view baked. EXR: 32-bit adjusted scene-linear
-    HDR, without a baked view transform. Preserve straight/associated alpha using
-    Blender's encoders. Never replace any loaded original or a kept-slot file.
+    PNG/TIFF: 16-bit SDR sRGB with scene view baked; JPEG/WebP: 8-bit SDR (JPEG
+    discards alpha); EXR: 32-bit adjusted scene-linear HDR without a baked view
+    transform. Never replace any loaded original or a kept-slot file.
     """
     from . import levels_adjustments as tone, pixel_values, slots
     if image.colorspace_settings.is_data or image.get('renderview_raw_pass') or image.get('renderview_scalar_pass'):
@@ -111,9 +145,9 @@ def save_displayed(image, scene, destination, *, overwrite=False):
         if (destination == path.resolve() or
                 (destination.exists() and path.exists() and destination.samefile(path))):
             raise ValueError('Save Displayed needs a new output path; source and kept originals are protected')
-    if destination.suffix.lower() == '.png':
+    if format_for_path(destination) in {'PNG', 'JPEG', 'WEBP', 'TIFF'}:
         if scene.display_settings.display_device != 'sRGB' or (pixel_values.uses_render_view(image) and scene.view_settings.is_hdr):
-            raise ValueError('Save Displayed PNG currently supports SDR sRGB; use EXR for linear HDR pixels')
+            raise ValueError('Save Displayed PNG/JPEG/WebP/TIFF currently supports SDR sRGB; use EXR for linear HDR pixels')
     adjusted = tone.preview_for(image)
     if tone.failed(image):
         raise ValueError(tone.error or 'Levels preview is unavailable; bypass or reduce Levels before exporting')

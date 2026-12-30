@@ -1,6 +1,9 @@
 ﻿"""Capture render-layer sockets as float EXRs for the viewer pass picker."""
 from array import array
+import json
+import os
 from pathlib import Path
+from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 
 import bpy
@@ -21,6 +24,66 @@ class PassCapture:
         self.primary_layer = ''
         self.selected = -1
         self.unavailable_reason = ''
+
+    def persist(self, destination):
+        """Write pass EXRs and a small manifest into a staged slot directory."""
+        destination = Path(destination)
+        outputs = []
+        stale = list(self.stale)
+        for index, (layer, name, kind, source_name) in enumerate(self.outputs):
+            source = Path(source_name)
+            if not source.is_file():
+                stale.append((layer, name, kind))
+                continue
+            filename = f'pass-{index:04d}.exr'
+            target = destination / filename
+            with source.open('rb') as input_file, target.open('xb') as output_file:
+                copyfileobj(input_file, output_file)
+                output_file.flush()
+                os.fsync(output_file.fileno())
+            outputs.append({'layer': layer, 'name': name, 'kind': kind, 'file': filename})
+        if not outputs and not stale:
+            return False
+        manifest = {'version': 1, 'primary_layer': self.primary_layer,
+                    'outputs': outputs, 'stale': [list(item) for item in sorted(set(stale))]}
+        path = destination / 'manifest.json'
+        with path.open('w', encoding='utf-8') as stream:
+            json.dump(manifest, stream, indent=2, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return True
+
+    @classmethod
+    def from_persisted(cls, directory):
+        """Restore pass paths from a kept slot without taking ownership of files."""
+        directory = Path(directory)
+        manifest = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
+        if (manifest.get('version') != 1 or not isinstance(manifest.get('primary_layer'), str)
+                or not isinstance(manifest.get('outputs'), list) or len(manifest['outputs']) > 1024
+                or not isinstance(manifest.get('stale', []), list)):
+            raise ValueError('Unsupported or invalid kept-pass manifest')
+        capture = cls(None)
+        capture.primary_layer = manifest['primary_layer']
+        for item in manifest['outputs']:
+            if (not isinstance(item, dict) or not all(isinstance(item.get(key), str)
+                    for key in ('layer', 'name', 'kind', 'file'))
+                    or item['kind'] not in _SOCKET_TYPES or Path(item['file']).name != item['file']
+                    or Path(item['file']).suffix.lower() != '.exr'):
+                raise ValueError('Invalid kept-pass record')
+            path = directory / item['file']
+            record = (item['layer'], item['name'], item['kind'])
+            if not path.is_file():
+                capture.stale.append(record)
+                continue
+            capture.outputs.append((*record, str(path)))
+        for item in manifest.get('stale', []):
+            if (not isinstance(item, list) or len(item) != 3
+                    or not all(isinstance(value, str) for value in item)
+                    or item[2] not in _SOCKET_TYPES):
+                raise ValueError('Invalid kept-pass stale record')
+            capture.stale.append(tuple(item))
+        capture.stale = sorted(set(capture.stale))
+        return capture
 
     def install(self, *, region=False):
         scene = self.scene

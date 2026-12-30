@@ -39,6 +39,11 @@ def saves():
     region = next(r for r in area.regions if r.type == 'WINDOW')
     source = Path(viewer._session.image.filepath)
     source_bytes = source.read_bytes()
+    scene_image = viewer._session.image
+    explicit_stem = viewer._default_save_stem(scene_image, window.scene,
+                                               project_path=r'C:\renders\TempScene01.blend')
+    assert explicit_stem == bpy.path.clean_name('TempScene01'), (explicit_stem, scene_image.get(viewer.image_info.INFO))
+    suggested_stem = viewer._default_save_stem(scene_image, window.scene)
     with bpy.context.temp_override(window=window, area=area, region=region):
         if native:
             real = viewer.save_dialog.choose
@@ -63,6 +68,10 @@ def saves():
                     assert bpy.ops.renderview_pro.save_image('INVOKE_DEFAULT',original=original) == {'CANCELLED'}
                     assert dialog.call_args.kwargs['file_format'] == ('OPEN_EXR' if original else 'PNG')
                     assert dialog.call_args.kwargs['owner'] == viewer._viewer_size.handle
+                    expected_ext = viewer.image_export.FORMAT_EXTENSIONS[dialog.call_args.kwargs['file_format']]
+                    expected_suffix = '' if original else '-copy'
+                    expected = f"{suggested_stem}{expected_suffix}{expected_ext}"
+                    assert Path(dialog.call_args.kwargs['filename']).name == expected
                 assert target.read_bytes() == old
                 with patch.object(viewer.save_dialog, 'choose', return_value=(str(target),fmt)):
                     assert bpy.ops.renderview_pro.save_image('INVOKE_DEFAULT',original=original) == {'FINISHED'}
@@ -87,7 +96,7 @@ def step():
             return .2
         saves()
         coverage = ('actual Windows dialog cancellation; existing file preserved' if '--cancel' in sys.argv
-                    else 'actual Windows dialog PNG replacement') if native else 'save defaults; PNG/EXR conversion; original byte copy; mocked dialog cancellation; source preservation'
+                    else 'actual Windows dialog PNG replacement') if native else 'blend-name save defaults; PNG/EXR conversion; original byte copy; mocked dialog cancellation; source preservation'
         message = f'PASS Blender {bpy.app.version_string} {bpy.app.build_hash!r}; factory-startup Cycles; {coverage}\n'
     except Exception:
         message = traceback.format_exc()
