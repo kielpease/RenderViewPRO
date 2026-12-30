@@ -36,3 +36,9 @@ general guarantee. Owner approval does not expand these claims.
 SHA-256: 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80
 Release destinations: RenderViewPRO and BlenderStudioSetup versioned assets.
 Earlier published versions remain available for rollback. No archive rebuild.
+
+Published source: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.88
+Published central: https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.88
+Source revision/tag: 31497c1fc219aefb575882b4e22b36bc4555b73b / v0.0.88
+Central catalog revision: 8ca1b31a5f02c8e9e373a7154b70ff4d34191bc5
+Both public ZIP/checksum downloads and the catalog were verified.

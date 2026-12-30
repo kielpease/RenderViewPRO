@@ -1,24 +1,39 @@
-# Approved stable/release preparation - 0.0.88, December 30, 2026
+# Released 0.0.88 - December 30, 2026
 
-Owner reviewed the latest 0.0.88 ZIP, reported it looked good, and explicitly
-authorized #STABLE/#RELEASE. Preserve that exact archive (SHA-256 below), without
-rebuilding or changing the add-on payload. General manual review is owner-reported;
-specific physical Cancel testing was not separately recorded. The previous native
-Cancel click automation did not confirm it; retain that validation limitation.
+Owner reviewed exact ZIP 0.0.88, reported the current build looked good, and issued
+#STABLE/#RELEASE. M6 is complete for Cycles/EEVEE only; M7/M8 remain future work.
+The exact approved archive was promoted without rebuilding; SHA-256:
+938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80.
 
-M6 is accepted for Cycles/EEVEE. Remove other-engine development from the active
-agenda; M7/M8 remain future. Windows Blender 5.2.5 LTS is the tested build. Fresh
-release checks cover actual Cycles/EEVEE region renders, Levels/exports and exact
-ZIP lifecycle; earlier passing references are reused only where inputs are unchanged.
+Source release: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.88
+Source published: 2026-12-30T19:56:13Z
+Central release: https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.88
+Central published: 2026-12-30T19:56:44Z
+Stable source/tag payload: 31497c1fc219aefb575882b4e22b36bc4555b73b / v0.0.88.
+Central catalog main: 8ca1b31a5f02c8e9e373a7154b70ff4d34191bc5, pushed/fetched SHA-verified.
+Both public ZIP and checksum downloads matched before updating the catalog; the
+public catalog identifies the correct version, URL, SHA and release source.
 
-Integrate development/m6-production-beta into main by fast-forward, preserve the
-three local user EXRs, and publish versioned assets in RenderViewPRO and
-BlenderStudioSetup. Update the central catalog only after public hash verification.
-SHA-256: 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80.
-Publication and final remote SHAs must still be verified. Historical local-only
-snapshots below are superseded by this explicit owner authorization.
+Fresh isolated Windows Blender 5.2.5 LTS (5f2fd03c4701) release checks passed:
+actual Cycles/EEVEE region render/restore, Levels/A-B/wipe/original safety,
+Save Displayed and exact-ZIP validation/install/enable/uninstall. Earlier relevant
+encoder/native-picker/pass-restart/migration/cleanup/UHD checks were reused where
+inputs are unchanged. All 43 package files match committed source (text line
+endings normalized only for Git comparison). Registry/catalog/package validators
+passed centrally; other five catalog records and prior assets are unchanged.
 
-# Current unified-path revision - 0.0.88, local owner-review build
+General manual review is owner-reported; exact manual test date/procedure and
+specific physical Cancel coverage were not separately recorded. The native Cancel
+X automation did not confirm it; retain that validation limitation alongside other
+platform/monitor/OCIO/advanced Live EEVEE limits. Do not claim those checks passed.
+
+Source main and development/m6-production-beta are synchronized to the same
+publication records after the final push/fetch checks. Preserve the three untracked user EXRs. No production
+profile or unrelated tool/source repository was modified. Final source push/fetch
+and tag comparisons are recorded by the release completion audit. Historical
+local-only/unapproved notes below are superseded by the current owner approval.
+
+# Historical unified-path development - 0.0.88
 
 The owner's saved scene retained C:/Program Files/Blender/tmp because 0.0.87
 recognized only /tmp and RNA defaults. Recognize explicit legacy install tmp

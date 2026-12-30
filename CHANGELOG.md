@@ -1,5 +1,7 @@
 ## 0.0.88 - owner-approved stable/release (2026-12-30)
 
+- Published verified, identical ZIP/checksum assets in [RenderViewPRO](https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.88) and [BlenderStudioSetup](https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.88); the public central catalog points to the approved archive and source tag.
+
 - Owner reviewed the exact 0.0.88 test ZIP and authorized #STABLE/#RELEASE. M6 is accepted for Cycles/EEVEE only; remove other-engine development from the active agenda. Preserve the accepted archive bytes and prior published versions.
 - Since 0.0.82: PNG16/TIFF16/EXR32/JPEG/WebP, quality preferences, kept auxiliary passes/recovery cleanup, Levels cache correction, viewer grouping/toolbar/progress polish, anchored file options and shared/configurable save paths.
 - Focused release checks use isolated Windows Blender 5.2.5 LTS (5f2fd03c4701). Owner-reported approval is separate from automation. Native Cancel click automation remains unconfirmed; unusual OCIO/monitor setups, other platforms and advanced Live EEVEE behavior remain limitations.

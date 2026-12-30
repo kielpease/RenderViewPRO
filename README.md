@@ -6,7 +6,7 @@ For screenshots and an explanation of the two viewer options, open the [Render V
 
 Stable package: **0.0.88**, owner-approved December 30, 2026 after review of the exact test ZIP. Install `stable/renderview_pro-0.0.88.zip`; SHA-256 is in `stable/SHA256SUMS`. The accepted archive was not rebuilt.
 
-Publication of 0.0.88 is in progress through RenderViewPRO and BlenderStudioSetup. Previous versioned releases remain available for rollback.
+Downloads: [RenderViewPRO 0.0.88](https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.88) or [BlenderStudioSetup 0.0.88](https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.88). Both public ZIP/checksum downloads were verified against the exact owner-approved package. Previous releases remain available for rollback.
 
 ## Stable 0.0.88: shared save folders
 

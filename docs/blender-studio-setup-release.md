@@ -1,10 +1,25 @@
-# RenderView PRO 0.0.88 - approved publication in progress
+# RenderView PRO 0.0.88 - published and verified
 
-Owner authorized #STABLE/#RELEASE on December 30, 2026 after reviewing the exact
-0.0.88 test ZIP. SHA-256: 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80.
-Engine scope is Cycles/EEVEE only. Publish the unchanged ZIP in both established
-repositories, verify public hashes, then update the central catalog. Actual source
-revision, publication timestamps and URLs will be recorded after publication.
+Source release: https://github.com/kielpease/RenderViewPRO/releases/tag/v0.0.88
+Source publication: 2026-12-30T19:56:13Z
+Central release: https://github.com/kielpease/BlenderStudioSetup/releases/tag/renderview-pro-v0.0.88
+Central publication: 2026-12-30T19:56:44Z
+Source revision/tag: 31497c1fc219aefb575882b4e22b36bc4555b73b / v0.0.88
+Central catalog commit: 8ca1b31a5f02c8e9e373a7154b70ff4d34191bc5
+ZIP SHA-256: 938ae29bf41e153f2026dbcb73784c580037c4fac20de15ae5b5f93fba192c80
+
+Owner approved the exact current test ZIP and authorized #STABLE/#RELEASE on
+December 30, 2026. Both public ZIP/checksum downloads match, and the central
+catalog was updated only after verification. Registry/catalog/package checks
+passed; source main and central main are integrated and remotely verified.
+M6 is accepted for Cycles/EEVEE only. Other five tool records, previous versioned
+assets and production profiles remain unchanged. The approved ZIP was not rebuilt.
+
+Owner-reported review is distinct from automated coverage. Known limits include
+unconfirmed native Cancel click automation, no separately recorded physical Cancel
+test, other platforms/monitor/OCIO configurations and advanced Live EEVEE workflows.
+M7 frame ranges/independent A/B and optional M8 setup/recipes/PSD remain deferred.
+See stable/README.md and the central docs/renderview_pro_0.0.88_release.md record.
 
 # RenderView PRO 0.0.82 - published and verified
 
